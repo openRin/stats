@@ -1,19 +1,10 @@
 import type { ServerPluginDefinition } from "@openrin/plugin-kernel/server";
 import adminConsoleServerPlugin from "../../../../plugins/admin-console/src/server.ts";
-import aiSummaryServerPlugin from "../../../../plugins/ai-summary/src/server.ts";
-import analyticsServerPlugin from "../../../../plugins/analytics/src/server.ts";
-import analyticsInsightsServerPlugin from "../../../../plugins/analytics-insights/src/server.ts";
+import alertWebhooksServerPlugin from "../../../../plugins/alert-webhooks/src/server.ts";
 import authServerPlugin from "../../../../plugins/auth/src/server.ts";
-import commentsServerPlugin from "../../../../plugins/comments/src/server.ts";
-import entriesServerPlugin from "../../../../plugins/entries/src/server.ts";
-import friendsServerPlugin from "../../../../plugins/friends/src/server.ts";
-import importerServerPlugin from "../../../../plugins/importer/src/server.ts";
+import incidentsServerPlugin from "../../../../plugins/incidents/src/server.ts";
 import mcpServerPlugin from "../../../../plugins/mcp/src/server.ts";
-import mediaServerPlugin from "../../../../plugins/media/src/server.ts";
-import momentsServerPlugin from "../../../../plugins/moments/src/server.ts";
-import notificationsServerPlugin from "../../../../plugins/notifications/src/server.ts";
-import searchServerPlugin from "../../../../plugins/search/src/server.ts";
-import tagsServerPlugin from "../../../../plugins/tags/src/server.ts";
+import monitorsServerPlugin from "../../../../plugins/monitors/src/server.ts";
 import type { RinEnv } from "../env.ts";
 import type { RegisteredServerPluginEntry } from "../plugin-host.ts";
 import { handleQueue } from "../runtime.ts";
@@ -38,19 +29,10 @@ function toEntry(plugin: ServerPluginDefinition): RegisteredServerPluginEntry {
 export const TEST_BUILTIN_PLUGINS: readonly RegisteredServerPluginEntry[] = [
   adminConsoleServerPlugin,
   authServerPlugin,
-  entriesServerPlugin,
-  mediaServerPlugin,
-  tagsServerPlugin,
-  commentsServerPlugin,
-  searchServerPlugin,
-  momentsServerPlugin,
-  friendsServerPlugin,
-  analyticsServerPlugin,
-  analyticsInsightsServerPlugin,
-  aiSummaryServerPlugin,
-  importerServerPlugin,
-  notificationsServerPlugin,
   mcpServerPlugin,
+  monitorsServerPlugin,
+  incidentsServerPlugin,
+  alertWebhooksServerPlugin,
 ].map(toEntry);
 
 export interface MockTaskQueue {
