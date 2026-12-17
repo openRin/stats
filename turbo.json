@@ -1,0 +1,45 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalEnv": [
+    "RIN_ADMIN_BASE",
+    "RIN_BUILTIN_PLUGINS",
+    "RIN_EMBED_ADMIN",
+    "RIN_FORCE_PLUGINS",
+    "RIN_PLUGINS",
+    "VITE_API_BASE"
+  ],
+  "globalPassThroughEnv": [
+    "ALLOW_PROD_DEPLOY",
+    "CLOUDFLARE_ACCOUNT_ID",
+    "CLOUDFLARE_API_TOKEN",
+    "CLOUDFLARE_ZONE_ID",
+    "CLOUDFLARE_ZONE_NAME",
+    "DB_ID",
+    "DB_NAME",
+    "GITHUB_OUTPUT",
+    "GITHUB_TOKEN",
+    "SITE_BUCKET_NAME",
+    "SITE_DOMAIN",
+    "WORKER_CRONS",
+    "WORKER_CUSTOM_DOMAINS",
+    "WORKER_MIRROR_DOMAINS",
+    "WORKER_NAME",
+    "WORKERS_CI"
+  ],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
+    },
+    "check": {
+      "dependsOn": ["^check"]
+    },
+    "test": {
+      "dependsOn": ["^build"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    }
+  }
+}

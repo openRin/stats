@@ -1,0 +1,7 @@
+{
+  "themes": {},
+  "modules": {
+    "status-page": "src/generated/styles/plugin-status-page.less"
+  },
+  "islands": {}
+}

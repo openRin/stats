@@ -1,0 +1,146 @@
+# User Handbook
+
+This handbook is written for site owners and authors using Rin day to day, organized around real publishing and site-management workflows.
+
+## Publishing & Delivery Flow
+
+In Rin, publishing posts, running background summaries or translations, and updating the static mirror all run asynchronously in the background queue so saving in the admin panel stays instant:
+
+```mermaid
+flowchart LR
+  Author["Publish or update in Admin"] --> D1["Write to D1 and update search index"]
+  D1 --> Queue["Enqueue background job"]
+  Queue --> Mirror["Incrementally render static HTML to R2"]
+  Queue --> AI["Run async summary or translation"]
+  Reader["Reader opens public page"] --> CDN["Served directly from CDN and R2"]
+```
+
+---
+
+## Content & Media
+
+### Posts & Pages
+
+- **Post Management**: View, filter, batch-manage, or create posts under **Admin → Posts**.
+- **Standalone Pages**: Create standalone pages such as About or Resume under **Admin → Pages**.
+- **Markdown Writing**: Built-in support for GitHub-flavored Markdown, code highlighting, five callout styles, math formulas, and Mermaid diagrams (loaded lazily on read).
+- **Multilingual Content**: Switch active locales in the editor tab bar to maintain localized titles, summaries, and bodies for the same post.
+- **Unified Image Cropper & Cover**: Use the built-in image uploader to upload files, import by URL, and crop cover images to ratio before saving directly to the media library.
+
+### Tags
+
+- Type or select tags while editing a post. Published tags automatically generate public tag directories and archive pages, and are included in the sitemap.
+
+### Media Library & Storage
+
+- **Media Library**: Manage post images, site avatars, favicons, and localized friend avatars under **Admin → Media**.
+- **Signed Direct Uploads**: With R2 or S3-compatible object storage configured, images upload directly via signed URLs without proxying large payloads through the Worker, and optimized variants are generated automatically.
+- **Rewrite Existing Media URLs**: After changing your public media domain, trigger a background rewrite job in storage settings to update existing post bodies, covers, and avatars in bulk.
+- **Unused Media Cleanup**: Filter by **Unused** to inspect unreferenced files and remove them with one click to reclaim storage.
+
+---
+
+## Community & Discovery
+
+### Moments
+
+- In **Admin → Moments**, creating or editing a moment opens the full Markdown editor with direct image upload and paste, live split preview, multilingual tabs, and AI auto-translation—ideal for quick thoughts, status updates, and photo notes.
+
+### Comments & Moderation
+
+- **Moderation**: Review, approve, reject, or delete comments globally or per post under **Admin → Comments**.
+- **Pre-Moderation**: Enable **Require approval** under **Site Settings → Comments** so new comments wait for review before appearing publicly.
+- **Bot Protection**: Configure Cloudflare Turnstile keys under **Site Settings → Moderation** to protect both public comment forms and friend-link applications.
+
+### Friend Links
+
+- **Admin Management**: Add, edit, sort, and review friend-link submissions under **Admin → Friends**.
+- **Self-Service Applications**: Visitors can submit their site on the public friends page with cropped avatars and Turnstile verification, or enable **Auto-accept** in settings.
+- **Scheduled Health Checks**: When a Cron trigger is configured, Rin periodically checks friend-link availability.
+
+### Site Search
+
+- Built-in full-text search keeps multilingual indexes automatically updated on every post create, update, or delete, powering instant search on the public search page.
+
+---
+
+## Appearance, Notifications & Caching
+
+### Themes & Appearance
+
+- Open **Admin → Themes** to switch between installed themes, disable non-active themes, or customize theme-specific appearance options with instant preview.
+
+### Site Settings
+
+- **General Info**: Configure site name, description, and Markdown footer.
+- **Site Avatar & Favicon**: Crop a circular site avatar and rounded WebP favicon, or reuse the admin avatar as a starting point.
+- **Localization & Reading**: Set default locale, enabled locales, posts per page, and whether untranslated posts appear in secondary-locale lists.
+- **CORS Allowlist**: Configure allowed external origins for public API requests.
+
+### Notification Center
+
+- Open **Admin → Notifications** to manage multiple notification channels and recipients across **Webhook**, **Resend Email**, and **Cloudflare Email Sending**.
+- Each channel supports event filtering, custom message templates, multiple target addresses, and one-click test delivery.
+
+### Site Mirror Refresh & Cache Policy
+
+- **Incremental Auto-Sync vs Manual Full Rebuild**: Single-post publishes, edits, comments, moments, and friend-link updates sync incrementally in the background. Site-wide changes—such as switching themes, updating site settings, toggling modules, or changing cache rules—mark the mirror as needing refresh instead of rebuilding on every click.
+- **Batch Changes, Rebuild Once**: Make all your theme and configuration adjustments first, then click **Refresh Site Mirror** once in the top notice banner.
+- **Cache Policy Tuning**: Configure response caching rules per resource group under **Site Settings → R2 Cache Policy**:
+
+| Resource Group | Default Policy | Notes |
+| :--- | :--- | :--- |
+| HTML Pages | Revalidate every request | Serves from R2 while keeping newly published content fresh without max-age |
+| Feeds & Sitemap | Short public TTL | Allows 5–10 minute edge and browser caching for feed readers |
+| Static Media | Immutable long-term cache | Strong caching for fingerprinted assets and uploaded media |
+
+---
+
+## Analytics & AI Tools
+
+### Dashboard & Visits
+
+- The dashboard displays site-wide total views, published/total post counts, pending comments, and pending friend links.
+- **Top Entries**: Click published posts to open them publicly in a new tab, or click drafts/archived entries to jump straight to editing.
+- Unique visitors are estimated with privacy-friendly HyperLogLog counting without third-party scripts.
+
+### Analytics Charts
+
+- Open **Admin → Insights** to view stacked time-series charts for visits and comments with automatic tiered compaction.
+
+### AI Summary & Translation
+
+- **Provider Setup**: Choose Cloudflare Workers AI or an OpenAI-compatible API endpoint under **Site Settings → AI**.
+- **Auto Summaries**: Enable the AI Summary module under **Admin → Modules** and turn on auto-summarize on publish to generate summaries asynchronously.
+- **Single & Batch Translation**: Translate missing languages inside the post editor, or select multiple posts in the list view for **Batch Translate** with live progress.
+
+---
+
+## Accounts, Plugins & Migration
+
+### Users & Access Tokens
+
+- **User Management**: Manage members and roles under **Admin → Users**.
+- **GitHub Login**: Configure GitHub OAuth credentials in **Site Settings** to enable social sign-in.
+- **Access Tokens**: Issue personal access tokens under **Admin → Tokens** for API calls and AI clients.
+
+### Modules & Plugins
+
+- Open **Admin → Modules** to browse **Built-in Modules** and **Community Extensions** separately, search by keyword, and toggle features on or off.
+- Connect your repository via the guided two-step GitHub App setup to add, configure, and deploy external plugins or themes directly from the admin panel.
+
+### Import & Backup
+
+Under **Admin → Import**, Rin supports three migration paths:
+
+1. **Markdown Files**: Upload or paste `.md` files into a target locale.
+2. **WordPress XML**: Import standard WordPress WXR exports.
+3. **Rin Archive**: Restore a full `.zip` backup from v0 or a current Rin site, selectively importing posts, moments, friends, and comments.
+
+### AI Clients & MCP
+
+- Rin provides a built-in Streamable HTTP MCP endpoint so AI coding and writing tools can read/write posts, manage moments, moderate comments, and inspect stats using a personal access token. See [API & MCP](./api-and-mcp.md).
+
+### Cross-Region Database Migration
+
+- If your database was originally created in a distant region, enable the official migrator plugin, bind a second target database, and run a batched queue migration under **Admin → Database Migration**. See the [Deploy Guide](./deploy.md).
