@@ -5,8 +5,9 @@ const EMPTY_PLUGIN_IDS: readonly string[] = [];
 const ROUTE_IDS_0: readonly string[] = ["incidents","mcp","monitors"];
 const ROUTE_IDS_1: readonly string[] = ["incidents"];
 const ROUTE_IDS_2: readonly string[] = ["monitors"];
-const ROUTE_IDS_3: readonly string[] = ["alert-webhooks","incidents","monitors"];
-const ROUTE_IDS_4: readonly string[] = ["auth"];
+const ROUTE_IDS_3: readonly string[] = ["incidents","monitors","notifications"];
+const ROUTE_IDS_4: readonly string[] = ["incidents","monitors"];
+const ROUTE_IDS_5: readonly string[] = ["auth"];
 
 let _nextPos = 0;
 
@@ -51,24 +52,26 @@ export function resolveRoutePluginIds(path: string): readonly string[] {
                   return ROUTE_IDS_1;
                 case "monitors":
                   return ROUTE_IDS_2;
-                case "resources":
+                case "notifications":
                   return ROUTE_IDS_3;
+                case "resources":
+                  return ROUTE_IDS_4;
                 default:
                   return EMPTY_PLUGIN_IDS;
               }
           }
           case "auth":
-            return ROUTE_IDS_4;
+            return ROUTE_IDS_5;
           case "incidents":
             return ROUTE_IDS_1;
           case "monitors":
             return ROUTE_IDS_2;
           case "setup":
-            return ROUTE_IDS_4;
+            return ROUTE_IDS_5;
           case "tokens":
-            return ROUTE_IDS_4;
+            return ROUTE_IDS_5;
           case "users":
-            return ROUTE_IDS_4;
+            return ROUTE_IDS_5;
           default:
             return EMPTY_PLUGIN_IDS;
         }
@@ -99,9 +102,9 @@ export function isPublicReadPath(path: string): boolean {
   }
 }
 
-export const API_EVENT_SUBSCRIBERS: Readonly<Record<string, readonly string[]>> = {"admin:settings-sections":["admin-console","auth"],"monitor:status-changed":["incidents"],"incident:opened":["alert-webhooks"],"incident:resolved":["alert-webhooks"]};
+export const API_EVENT_SUBSCRIBERS: Readonly<Record<string, readonly string[]>> = {"admin:settings-sections":["admin-console","auth","notifications"],"monitor:status-changed":["incidents"]};
 export const API_CRON_PLUGIN_IDS: readonly string[] = ["auth","monitors"];
-export const API_QUEUE_PLUGIN_IDS: readonly string[] = ["monitors","alert-webhooks"];
+export const API_QUEUE_PLUGIN_IDS: readonly string[] = ["notifications","monitors"];
 export const API_EMAIL_PLUGIN_IDS: readonly string[] = ["incidents"];
 export const API_ALWAYS_ACTIVE_PLUGIN_IDS: readonly string[] = [];
 

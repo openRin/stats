@@ -1,11 +1,10 @@
-import type { RinD1Database } from "@openrin/contracts";
-import { isMissingTableError } from "@openrin/core/fast-reader";
 import type { ResourceRuntimeService } from "@openrin/edge-core/resources";
 import { defineServerPlugin } from "@openrin/plugin-kernel/server";
-import type { ServerEnv } from "@openrin/server";
-import { Router } from "@openrin/server";
 import { MONITORS_MIGRATIONS } from "./migrations.ts";
 import { executeMonitorProbe, type MonitorRow, type ProbeOutcome } from "./probe.ts";
+import { listPublicMonitors } from "./repository.ts";
+import { createMonitorResourceSpec } from "./resource.ts";
+import { createPublicMonitorRoutes } from "./routes-public.ts";
 
 export { MONITORS_MIGRATIONS };
 
@@ -19,69 +18,6 @@ declare module "@openrin/plugin-kernel" {
   }
 }
 
-async function listPublicMonitors(db: RinD1Database) {
-  let monitors: MonitorRow[];
-  let checksResults: Array<{
-    monitor_id: number;
-    status: string;
-    latency_ms: number;
-    checked_at: string;
-  }>;
-  try {
-    const monitorsRes = await db
-      .prepare(
-        "SELECT id, slug, name, url, method, expected_status, timeout_ms, interval_sec, group_name, enabled, status, last_latency_ms, last_status_code, last_error, last_checked_at FROM status_monitors WHERE enabled = 1 ORDER BY group_name ASC, id ASC",
-      )
-      .all<MonitorRow>();
-    monitors = monitorsRes.results ?? [];
-    const checksRes =
-      monitors.length > 0
-        ? await db
-            .prepare(
-              "SELECT monitor_id, status, latency_ms, checked_at FROM status_checks ORDER BY id DESC LIMIT 600",
-            )
-            .all<{ monitor_id: number; status: string; latency_ms: number; checked_at: string }>()
-        : { results: [] };
-    checksResults = checksRes.results ?? [];
-  } catch (err) {
-    if (isMissingTableError(err)) return [];
-    throw err;
-  }
-
-  const checksByMonitor = new Map<
-    number,
-    Array<{ status: string; latencyMs: number; checkedAt: string }>
-  >();
-  for (const c of checksResults) {
-    const arr = checksByMonitor.get(c.monitor_id) ?? [];
-    if (arr.length < 30) {
-      arr.push({ status: c.status, latencyMs: c.latency_ms, checkedAt: c.checked_at });
-      checksByMonitor.set(c.monitor_id, arr);
-    }
-  }
-
-  return monitors.map((m) => {
-    const recent = (checksByMonitor.get(m.id) ?? []).reverse();
-    const okCount = recent.filter((c) => c.status !== "down").length;
-    const uptimePct = recent.length > 0 ? Math.round((okCount / recent.length) * 1000) / 10 : 100;
-    return {
-      ...m,
-      uptimePct,
-      recentChecks: recent,
-    };
-  });
-}
-
-function createPublicMonitorRoutes() {
-  const app = new Router<ServerEnv>();
-  app.get("/", async (c) => {
-    const items = await listPublicMonitors(c.get("rawDb") as unknown as RinD1Database);
-    c.header("Cache-Control", "public, max-age=15, s-maxage=30, stale-while-revalidate=60");
-    return c.json({ items });
-  });
-  return app;
-}
-
 export const monitorsServerPlugin = defineServerPlugin({
   id: "monitors",
   name: "Service Monitors",
@@ -91,16 +27,39 @@ export const monitorsServerPlugin = defineServerPlugin({
   migrations: MONITORS_MIGRATIONS,
   inject: {
     required: ["router", "db", "settings"],
-    optional: ["cron", "queue", "mcp", "resources"],
+    optional: ["cron", "queue", "mcp", "resources", "notifier"],
   },
   apply(ctx) {
     const router = ctx.require("router");
     const dbSvc = ctx.require("db");
     const settingsSvc = ctx.require("settings");
 
-    const emitStatusChange = async (outcome: ProbeOutcome) => {
+    const emitStatusChange = async (outcome: ProbeOutcome, url?: string) => {
       if (!outcome.changed) return;
       await ctx.emit.parallel("monitor:status-changed", outcome);
+      const notifier = ctx.service("notifier");
+      if (!notifier) return;
+      if (outcome.currentStatus === "down") {
+        await notifier.notify("monitor.down", {
+          title: outcome.name,
+          summary:
+            outcome.error || `HTTP ${outcome.statusCode ?? "timeout"} (${outcome.latencyMs} ms)`,
+          url: url ?? "",
+          monitorSlug: outcome.slug,
+          statusCode: outcome.statusCode,
+          latencyMs: outcome.latencyMs,
+          error: outcome.error,
+        });
+      } else if (outcome.previousStatus === "down" && outcome.currentStatus === "operational") {
+        await notifier.notify("monitor.recovered", {
+          title: outcome.name,
+          summary: `HTTP ${outcome.statusCode ?? 200} (${outcome.latencyMs} ms)`,
+          url: url ?? "",
+          monitorSlug: outcome.slug,
+          statusCode: outcome.statusCode,
+          latencyMs: outcome.latencyMs,
+        });
+      }
     };
 
     const probeByIdOrSlug = async (idOrSlug: string | number): Promise<ProbeOutcome | null> => {
@@ -118,12 +77,81 @@ export const monitorsServerPlugin = defineServerPlugin({
       if (!row) return null;
       const outcome = await executeMonitorProbe(dbSvc.raw, row);
       await settingsSvc.bumpCacheEpoch();
-      await emitStatusChange(outcome);
+      await emitStatusChange(outcome, row.url);
       return outcome;
     };
 
     ctx.provide("monitors", { probeMonitor: probeByIdOrSlug });
     ctx.onDispose(router.route("/v1/monitors", createPublicMonitorRoutes()));
+
+    ctx.inject(["notifier"], (nCtx) => {
+      const notifier = nCtx.require("notifier");
+      if (!notifier.registerEvent) return;
+      nCtx.onDispose(
+        notifier.registerEvent({
+          id: "monitor.down",
+          name: "Monitor Down",
+          description: "Triggered when an enabled monitor probe transitions to down.",
+          i18n: {
+            "zh-CN": { name: "监控目标离线", description: "启用的监控目标探测转为离线时触发" },
+            "zh-TW": { name: "監控目標離線", description: "啟用的監控目標探測轉為離線時觸發" },
+            ja: {
+              name: "監視ターゲット停止",
+              description: "有効な監視ターゲットが停止状態に遷移したときに送信",
+            },
+          },
+          variables: [
+            "siteName",
+            "title",
+            "content",
+            "url",
+            "monitorSlug",
+            "statusCode",
+            "latencyMs",
+          ],
+          samplePayload: {
+            title: "Main API",
+            summary: "HTTP 503 (412 ms)",
+            url: "https://api.example.com/health",
+            monitorSlug: "main-api",
+            statusCode: 503,
+            latencyMs: 412,
+          },
+        }),
+      );
+      nCtx.onDispose(
+        notifier.registerEvent({
+          id: "monitor.recovered",
+          name: "Monitor Recovered",
+          description: "Triggered when a down monitor recovers to operational.",
+          i18n: {
+            "zh-CN": { name: "监控目标恢复", description: "离线监控目标恢复正常运行时触发" },
+            "zh-TW": { name: "監控目標恢復", description: "離線監控目標恢復正常運作時觸發" },
+            ja: {
+              name: "監視ターゲット復旧",
+              description: "停止中の監視ターゲットが正常稼働に復旧したときに送信",
+            },
+          },
+          variables: [
+            "siteName",
+            "title",
+            "content",
+            "url",
+            "monitorSlug",
+            "statusCode",
+            "latencyMs",
+          ],
+          samplePayload: {
+            title: "Main API",
+            summary: "HTTP 200 (84 ms)",
+            url: "https://api.example.com/health",
+            monitorSlug: "main-api",
+            statusCode: 200,
+            latencyMs: 84,
+          },
+        }),
+      );
+    });
 
     ctx.inject(["cron"], (cCtx) => {
       const cron = cCtx.require("cron");
@@ -143,7 +171,7 @@ export const monitorsServerPlugin = defineServerPlugin({
               const outcome = await executeMonitorProbe(db, monitor);
               if (outcome.changed) {
                 await settingsSvc.bumpCacheEpoch();
-                await emitStatusChange(outcome);
+                await emitStatusChange(outcome, monitor.url);
               }
             }
           }
@@ -164,7 +192,7 @@ export const monitorsServerPlugin = defineServerPlugin({
           if (!row || !row.enabled) return;
           const outcome = await executeMonitorProbe(taskCtx.db, row);
           await settingsSvc.bumpCacheEpoch();
-          await emitStatusChange(outcome);
+          await emitStatusChange(outcome, row.url);
         }),
       );
     });
@@ -172,89 +200,14 @@ export const monitorsServerPlugin = defineServerPlugin({
     ctx.inject(["resources"], (resCtx) => {
       const resources = resCtx.require("resources") as ResourceRuntimeService;
       resCtx.onDispose(
-        resources.register("monitors", {
-          id: "targets",
-          label: "Monitors",
-          icon: "activity",
-          navOrder: 10,
-          permission: "site:manage",
-          source: {
-            kind: "d1-table",
-            table: "status_monitors",
-            defaultSort: { field: "id", dir: "asc" },
-          },
-          columns: [
-            { key: "name", label: "Name", searchable: true, sortable: true },
-            { key: "slug", label: "Slug", searchable: true },
-            { key: "url", label: "URL", type: "url", searchable: true },
-            { key: "group_name", label: "Group", sortable: true },
-            {
-              key: "status",
-              label: "Status",
-              type: "badge",
-              badgeTones: {
-                operational: "success",
-                degraded: "warning",
-                down: "danger",
-                unknown: "muted",
-              },
-            },
-            { key: "last_latency_ms", label: "Latency (ms)", type: "number" },
-          ],
-          filters: [
-            {
-              key: "status",
-              label: "Status",
-              options: [
-                { label: "Operational", value: "operational" },
-                { label: "Degraded", value: "degraded" },
-                { label: "Down", value: "down" },
-                { label: "Unknown", value: "unknown" },
-              ],
-            },
-          ],
-          form: {
-            fields: [
-              { key: "name", label: "Name", type: "string", required: true },
-              { key: "slug", label: "Slug", type: "string", required: true },
-              { key: "url", label: "Target URL", type: "url", required: true },
-              {
-                key: "method",
-                label: "HTTP Method",
-                type: "select",
-                defaultValue: "GET",
-                options: [
-                  { label: "GET", value: "GET" },
-                  { label: "HEAD", value: "HEAD" },
-                ],
-              },
-              {
-                key: "expected_status",
-                label: "Expected HTTP Status",
-                type: "number",
-                defaultValue: 200,
-              },
-              { key: "timeout_ms", label: "Timeout (ms)", type: "number", defaultValue: 5000 },
-              { key: "group_name", label: "Group", type: "string", defaultValue: "Core" },
-              { key: "enabled", label: "Enabled (1 or 0)", type: "number", defaultValue: 1 },
-            ],
-          },
-          actions: [
-            {
-              id: "probe-now",
-              label: "Probe Now",
-              scope: "both",
-              async handler({ ids }) {
-                let updated = 0;
-                for (const id of ids) {
-                  const res = await probeByIdOrSlug(id);
-                  if (res) updated += 1;
-                }
-                return { updated, message: `Probed ${updated} monitor(s)` };
-              },
-            },
-          ],
-        }),
+        resources.register(
+          "monitors",
+          createMonitorResourceSpec({
+            rawDb: dbSvc.raw,
+            settingsSvc,
+            probeByIdOrSlug,
+          }),
+        ),
       );
     });
 

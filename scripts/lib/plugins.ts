@@ -12,11 +12,13 @@ export const DEFAULT_BUILTIN_PLUGINS = [
   "auth",
   "modules",
   "renderer-jsx",
+  "themes",
+  "theme-status",
+  "notifications",
   "mcp",
   "monitors",
   "incidents",
   "status-page",
-  "alert-webhooks",
 ] as const;
 
 export const OPTIONAL_BUILTIN_PLUGINS = [] as const;
@@ -545,9 +547,14 @@ export async function syncPlugins(options: SyncPluginsOptions): Promise<{
     }
   }
 
-  await writeGeneratedPluginFiles(options.workspaceRoot, themeEntries, pluginEntries, [
-    ...forcedModuleIds,
-  ]);
+  const includeClassicTheme = themeEntries.length === 0;
+  await writeGeneratedPluginFiles(
+    options.workspaceRoot,
+    themeEntries,
+    pluginEntries,
+    [...forcedModuleIds],
+    includeClassicTheme,
+  );
 
   return {
     themes: themeEntries.map((e) => e.manifest.id),

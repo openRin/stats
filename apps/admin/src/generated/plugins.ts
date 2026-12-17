@@ -22,6 +22,16 @@ export const BUNDLED_ADMIN_PLUGINS: readonly BundledAdminPluginEntry[] = [{
   locked: true,
   load: () => import("../../../../plugins/modules/src/admin.ts").then((m) => m.default as AdminPluginDefinition),
 }, {
+  id: "themes",
+  defaultEnabled: true,
+  locked: false,
+  load: () => import("../../../../plugins/themes/src/admin.ts").then((m) => m.default as AdminPluginDefinition),
+}, {
+  id: "notifications",
+  defaultEnabled: true,
+  locked: false,
+  load: () => import("../../../../plugins/notifications/src/admin.ts").then((m) => m.default as AdminPluginDefinition),
+}, {
   id: "monitors",
   defaultEnabled: true,
   locked: false,

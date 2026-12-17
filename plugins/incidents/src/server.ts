@@ -1,27 +1,12 @@
-import type { RinD1Database } from "@openrin/contracts";
-import { isMissingTableError } from "@openrin/core/fast-reader";
-import { chunkArray } from "@openrin/db";
 import type { ResourceRuntimeService } from "@openrin/edge-core/resources";
 import { defineServerPlugin } from "@openrin/plugin-kernel/server";
-import type { ServerEnv } from "@openrin/server";
-import { Router } from "@openrin/server";
 import { parseInboundAlertEmail } from "./email-parser.ts";
 import { INCIDENTS_MIGRATIONS } from "./migrations.ts";
+import { type IncidentRow, openIncident, resolveIncidentById } from "./repository.ts";
+import { createIncidentResourceSpec } from "./resource.ts";
+import { createPublicIncidentRoutes } from "./routes-public.ts";
 
 export { INCIDENTS_MIGRATIONS };
-
-interface IncidentRow {
-  id: number;
-  title: string;
-  severity: string;
-  status: string;
-  source: string;
-  monitor_slug: string | null;
-  summary: string;
-  reporter_email: string | null;
-  started_at: string;
-  resolved_at: string | null;
-}
 
 interface MonitorStatusChangedEvent {
   monitorId: number;
@@ -35,115 +20,6 @@ interface MonitorStatusChangedEvent {
   checkedAt: string;
 }
 
-async function openIncident(
-  db: RinD1Database,
-  input: {
-    title: string;
-    severity: string;
-    source: string;
-    monitorSlug?: string | null;
-    summary: string;
-    reporterEmail?: string | null;
-    message: string;
-  },
-): Promise<IncidentRow> {
-  const nowIso = new Date().toISOString();
-  const inserted = await db
-    .prepare(
-      "INSERT INTO status_incidents (title, severity, status, source, monitor_slug, summary, reporter_email, started_at, created_at, updated_at) VALUES (?, ?, 'investigating', ?, ?, ?, ?, ?, ?, ?) RETURNING *",
-    )
-    .bind(
-      input.title,
-      input.severity,
-      input.source,
-      input.monitorSlug ?? null,
-      input.summary,
-      input.reporterEmail ?? null,
-      nowIso,
-      nowIso,
-      nowIso,
-    )
-    .first<IncidentRow>();
-
-  if (inserted) {
-    await db
-      .prepare(
-        "INSERT INTO status_incident_updates (incident_id, status, message, created_at) VALUES (?, 'investigating', ?, ?)",
-      )
-      .bind(inserted.id, input.message, nowIso)
-      .run();
-  }
-  return inserted!;
-}
-
-async function resolveIncidentById(
-  db: RinD1Database,
-  incidentId: number,
-  message: string,
-): Promise<IncidentRow | null> {
-  const nowIso = new Date().toISOString();
-  const updated = await db
-    .prepare(
-      "UPDATE status_incidents SET status = 'resolved', resolved_at = COALESCE(resolved_at, ?), updated_at = ? WHERE id = ? AND status != 'resolved' RETURNING *",
-    )
-    .bind(nowIso, nowIso, incidentId)
-    .first<IncidentRow>();
-  if (!updated) return null;
-  await db
-    .prepare(
-      "INSERT INTO status_incident_updates (incident_id, status, message, created_at) VALUES (?, 'resolved', ?, ?)",
-    )
-    .bind(updated.id, message, nowIso)
-    .run();
-  return updated;
-}
-
-function createPublicIncidentRoutes() {
-  const app = new Router<ServerEnv>();
-  app.get("/", async (c) => {
-    const db = c.get("rawDb") as unknown as RinD1Database;
-    try {
-      const res = await db
-        .prepare("SELECT * FROM status_incidents ORDER BY started_at DESC, id DESC LIMIT 50")
-        .all<IncidentRow>();
-      c.header("Cache-Control", "public, max-age=15, s-maxage=30, stale-while-revalidate=60");
-      return c.json({ items: res.results ?? [] });
-    } catch (err) {
-      if (isMissingTableError(err)) {
-        return c.json({ items: [] });
-      }
-      throw err;
-    }
-  });
-  app.get("/:id", async (c) => {
-    const id = Number(c.req.param("id"));
-    if (!Number.isInteger(id) || id <= 0) {
-      return c.json({ error: { code: "BAD_REQUEST", message: "Invalid incident id" } }, 400);
-    }
-    const db = c.get("rawDb") as unknown as RinD1Database;
-    try {
-      const incident = await db
-        .prepare("SELECT * FROM status_incidents WHERE id = ? LIMIT 1")
-        .bind(id)
-        .first<IncidentRow>();
-      if (!incident) {
-        return c.json({ error: { code: "NOT_FOUND", message: "Incident not found" } }, 404);
-      }
-      const updates = await db
-        .prepare("SELECT * FROM status_incident_updates WHERE incident_id = ? ORDER BY id ASC")
-        .bind(id)
-        .all();
-      return c.json({ incident, updates: updates.results ?? [] });
-    } catch (err) {
-      if (isMissingTableError(err)) {
-        return c.json({ error: { code: "NOT_FOUND", message: "Incident not found" } }, 404);
-      }
-      throw err;
-    }
-  });
-  return app;
-}
-
 export const incidentsServerPlugin = defineServerPlugin({
   id: "incidents",
   name: "Incident Desk",
@@ -151,13 +27,121 @@ export const incidentsServerPlugin = defineServerPlugin({
   defaultEnabled: true,
   ownedTables: ["status_incidents", "status_incident_updates"],
   migrations: INCIDENTS_MIGRATIONS,
-  inject: { required: ["router", "db", "settings"], optional: ["email", "mcp", "resources"] },
+  inject: {
+    required: ["router", "db", "settings"],
+    optional: ["email", "mcp", "resources", "notifier"],
+  },
   apply(ctx) {
     const router = ctx.require("router");
     const dbSvc = ctx.require("db");
     const settingsSvc = ctx.require("settings");
 
+    const emitIncidentOpened = async (incident: IncidentRow) => {
+      await ctx.emit.parallel("incident:opened", incident);
+      const notifier = ctx.service("notifier");
+      if (notifier) {
+        await notifier.notify("incident.opened", {
+          title: incident.title,
+          summary: incident.summary,
+          severity: incident.severity,
+          source: incident.source,
+          monitorSlug: incident.monitor_slug ?? "",
+          status: incident.status,
+        });
+      }
+    };
+
+    const emitIncidentResolved = async (incident: IncidentRow) => {
+      await ctx.emit.parallel("incident:resolved", incident);
+      const notifier = ctx.service("notifier");
+      if (notifier) {
+        await notifier.notify("incident.resolved", {
+          title: incident.title,
+          summary: incident.summary,
+          severity: incident.severity,
+          source: incident.source,
+          monitorSlug: incident.monitor_slug ?? "",
+          status: incident.status,
+        });
+      }
+    };
+
     ctx.onDispose(router.route("/v1/incidents", createPublicIncidentRoutes()));
+
+    ctx.inject(["notifier"], (nCtx) => {
+      const notifier = nCtx.require("notifier");
+      if (!notifier.registerEvent) return;
+      nCtx.onDispose(
+        notifier.registerEvent({
+          id: "incident.opened",
+          name: "Incident Opened",
+          description: "Triggered when a new service incident is created.",
+          i18n: {
+            "zh-CN": { name: "故障事件开启", description: "新建或自动触发故障事件时发送" },
+            "zh-TW": { name: "故障事件開啟", description: "新增或自動觸發故障事件時發送" },
+            ja: {
+              name: "インシデント発生",
+              description: "新しいインシデントが作成されたときに送信",
+            },
+          },
+          variables: [
+            "siteName",
+            "title",
+            "content",
+            "severity",
+            "source",
+            "monitorSlug",
+            "status",
+          ],
+          samplePayload: {
+            title: "Main API is down",
+            summary: "HTTP 503 returned from edge probe",
+            severity: "critical",
+            source: "monitor",
+            monitorSlug: "main-api",
+            status: "investigating",
+          },
+        }),
+      );
+      nCtx.onDispose(
+        notifier.registerEvent({
+          id: "incident.resolved",
+          name: "Incident Resolved",
+          description: "Triggered when an active service incident is resolved.",
+          i18n: {
+            "zh-CN": {
+              name: "故障事件已恢复",
+              description: "进行中的故障事件标记为已恢复时发送",
+            },
+            "zh-TW": {
+              name: "故障事件已恢復",
+              description: "進行中的故障事件標記為已恢復時發送",
+            },
+            ja: {
+              name: "インシデント解決",
+              description: "対応中のインシデントが解決済みに遷移したときに送信",
+            },
+          },
+          variables: [
+            "siteName",
+            "title",
+            "content",
+            "severity",
+            "source",
+            "monitorSlug",
+            "status",
+          ],
+          samplePayload: {
+            title: "Main API is down",
+            summary: "Service recovered and latency normalized",
+            severity: "critical",
+            source: "monitor",
+            monitorSlug: "main-api",
+            status: "resolved",
+          },
+        }),
+      );
+    });
 
     ctx.on("monitor:status-changed", async (rawEvent) => {
       const ev = rawEvent as MonitorStatusChangedEvent;
@@ -181,7 +165,7 @@ export const incidentsServerPlugin = defineServerPlugin({
           message: `Automated alert: ${summary}`,
         });
         await settingsSvc.bumpCacheEpoch();
-        await ctx.emit.parallel("incident:opened", opened);
+        await emitIncidentOpened(opened);
       } else if (ev.currentStatus === "operational") {
         const active = await dbSvc.raw
           .prepare(
@@ -197,7 +181,7 @@ export const incidentsServerPlugin = defineServerPlugin({
         );
         if (resolved) {
           await settingsSvc.bumpCacheEpoch();
-          await ctx.emit.parallel("incident:resolved", resolved);
+          await emitIncidentResolved(resolved);
         }
       }
     });
@@ -217,7 +201,7 @@ export const incidentsServerPlugin = defineServerPlugin({
             message: `Created from inbound alert email (${parsed.from}).`,
           });
           await settingsSvc.bumpCacheEpoch();
-          await ctx.emit.parallel("incident:opened", opened);
+          await emitIncidentOpened(opened);
         }),
       );
     });
@@ -225,130 +209,15 @@ export const incidentsServerPlugin = defineServerPlugin({
     ctx.inject(["resources"], (resCtx) => {
       const resources = resCtx.require("resources") as ResourceRuntimeService;
       resCtx.onDispose(
-        resources.register("incidents", {
-          id: "events",
-          label: "Incidents",
-          icon: "alert-triangle",
-          navOrder: 20,
-          permission: "site:manage",
-          source: {
-            kind: "d1-table",
-            table: "status_incidents",
-            defaultSort: { field: "id", dir: "desc" },
-          },
-          columns: [
-            { key: "title", label: "Title", searchable: true, sortable: true },
-            {
-              key: "severity",
-              label: "Severity",
-              type: "badge",
-              badgeTones: { critical: "danger", major: "warning", minor: "muted" },
-            },
-            {
-              key: "status",
-              label: "Status",
-              type: "badge",
-              badgeTones: {
-                investigating: "danger",
-                identified: "warning",
-                monitoring: "accent",
-                resolved: "success",
-              },
-            },
-            { key: "source", label: "Source", type: "badge", badgeTones: { email: "accent" } },
-            { key: "monitor_slug", label: "Monitor" },
-          ],
-          filters: [
-            {
-              key: "status",
-              label: "Status",
-              options: [
-                { label: "Investigating", value: "investigating" },
-                { label: "Identified", value: "identified" },
-                { label: "Monitoring", value: "monitoring" },
-                { label: "Resolved", value: "resolved" },
-              ],
-            },
-            {
-              key: "severity",
-              label: "Severity",
-              options: [
-                { label: "Critical", value: "critical" },
-                { label: "Major", value: "major" },
-                { label: "Minor", value: "minor" },
-              ],
-            },
-          ],
-          form: {
-            fields: [
-              { key: "title", label: "Title", type: "string", required: true },
-              {
-                key: "severity",
-                label: "Severity",
-                type: "select",
-                defaultValue: "major",
-                options: [
-                  { label: "Critical", value: "critical" },
-                  { label: "Major", value: "major" },
-                  { label: "Minor", value: "minor" },
-                ],
-              },
-              {
-                key: "status",
-                label: "Status",
-                type: "select",
-                defaultValue: "investigating",
-                options: [
-                  { label: "Investigating", value: "investigating" },
-                  { label: "Identified", value: "identified" },
-                  { label: "Monitoring", value: "monitoring" },
-                  { label: "Resolved", value: "resolved" },
-                ],
-              },
-              { key: "monitor_slug", label: "Monitor Slug", type: "string" },
-              { key: "summary", label: "Summary", type: "textarea" },
-            ],
-          },
-          actions: [
-            {
-              id: "acknowledge",
-              label: "Acknowledge",
-              scope: "both",
-              async handler({ ids, db }) {
-                if (ids.length === 0) return { updated: 0 };
-                const nowIso = new Date().toISOString();
-                for (const chunk of chunkArray(ids, 80)) {
-                  const placeholders = chunk.map(() => "?").join(", ");
-                  await db.exec(
-                    `UPDATE status_incidents SET status = 'identified', updated_at = ? WHERE id IN (${placeholders}) AND status = 'investigating'`,
-                    [nowIso, ...chunk],
-                  );
-                }
-                return { updated: ids.length, message: `Acknowledged ${ids.length} incident(s)` };
-              },
-            },
-            {
-              id: "resolve",
-              label: "Resolve",
-              scope: "both",
-              async handler({ ids }) {
-                let updated = 0;
-                for (const rawId of ids) {
-                  const res = await resolveIncidentById(
-                    dbSvc.raw,
-                    Number(rawId),
-                    "Marked resolved from admin console.",
-                  );
-                  if (res) {
-                    updated += 1;
-                    await ctx.emit.parallel("incident:resolved", res);
-                  }
-                }
-                return { updated, message: `Resolved ${updated} incident(s)` };
-              },
-            },
-          ],
-        }),
+        resources.register(
+          "incidents",
+          createIncidentResourceSpec({
+            rawDb: dbSvc.raw,
+            settingsSvc,
+            emitIncidentOpened,
+            emitIncidentResolved,
+          }),
+        ),
       );
     });
 
@@ -402,7 +271,7 @@ export const incidentsServerPlugin = defineServerPlugin({
               message: "Opened via MCP tool.",
             });
             await settingsSvc.bumpCacheEpoch();
-            await ctx.emit.parallel("incident:opened", opened);
+            await emitIncidentOpened(opened);
             return { data: opened, mutated: true };
           },
         }),
@@ -429,7 +298,7 @@ export const incidentsServerPlugin = defineServerPlugin({
               return { data: { error: `Active incident #${id} not found` }, isError: true };
             }
             await settingsSvc.bumpCacheEpoch();
-            await ctx.emit.parallel("incident:resolved", resolved);
+            await emitIncidentResolved(resolved);
             return { data: resolved, mutated: true };
           },
         }),

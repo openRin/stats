@@ -3,15 +3,18 @@ import type { ThemeMetadata } from "@openrin/contracts/lite";
 import type { ReconcilePluginEntry } from "@openrin/plugin-kernel";
 import type { SsrPluginDefinition } from "@openrin/plugin-kernel/ssr";
 import type { RinTheme } from "@openrin/theme-sdk";
+import themeMeta0 from "../../../../plugins/theme-status/src/meta.ts";
 
 export interface BundledSsrPluginEntry extends ReconcilePluginEntry {
   readonly load: () => Promise<SsrPluginDefinition>;
 }
 
-export const BUNDLED_THEME_METADATA_LIST: readonly ThemeMetadata[] = [];
+export const BUNDLED_THEME_METADATA_LIST: readonly ThemeMetadata[] = [((meta) => ({ ...meta, id: "status", ...(meta.i18n || {"zh-CN":{"name":"Edge Status","description":"专为服务监控与状态页设计的极简运维主题，支持暗色模式与紧凑视图。"},"zh-TW":{"name":"Edge Status","description":"專為服務監控與狀態頁設計的極簡維運主題，支援深色模式與緊湊檢視。"},"ja":{"name":"Edge Status","description":"サービス監視とステータスページ向けのクリーンな運用テーマ（ダークモード・コンパクト表示対応）。"}} ? { i18n: { ...({"zh-CN":{"name":"Edge Status","description":"专为服务监控与状态页设计的极简运维主题，支持暗色模式与紧凑视图。"},"zh-TW":{"name":"Edge Status","description":"專為服務監控與狀態頁設計的極簡維運主題，支援深色模式與緊湊檢視。"},"ja":{"name":"Edge Status","description":"サービス監視とステータスページ向けのクリーンな運用テーマ（ダークモード・コンパクト表示対応）。"}}), ...(meta.i18n ?? {}) } } : {}) }))(((themeMeta0 as { themeMeta?: ThemeMetadata; default?: ThemeMetadata }).themeMeta ?? (themeMeta0 as { default?: ThemeMetadata }).default ?? (themeMeta0 as ThemeMetadata)))];
 
 export async function loadBundledTheme(activeThemeId: string): Promise<RinTheme | null> {
   switch (activeThemeId) {
+    case "status":
+      return (await import("../../../../plugins/theme-status/src/index.tsx")).default as RinTheme;
     default:
       return null;
   }
@@ -29,3 +32,4 @@ export const BUNDLED_SSR_PLUGINS: readonly BundledSsrPluginEntry[] = [{
   load: () => import("../../../../plugins/status-page/src/ssr.tsx").then((m) => m.default as SsrPluginDefinition),
 }];
 export const FORCED_MODULE_IDS: readonly string[] = ["admin-console","auth","modules","renderer-jsx"];
+export const INCLUDE_CLASSIC_THEME: boolean = false;

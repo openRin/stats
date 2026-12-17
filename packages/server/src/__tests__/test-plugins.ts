@@ -1,10 +1,10 @@
 import type { ServerPluginDefinition } from "@openrin/plugin-kernel/server";
 import adminConsoleServerPlugin from "../../../../plugins/admin-console/src/server.ts";
-import alertWebhooksServerPlugin from "../../../../plugins/alert-webhooks/src/server.ts";
 import authServerPlugin from "../../../../plugins/auth/src/server.ts";
 import incidentsServerPlugin from "../../../../plugins/incidents/src/server.ts";
 import mcpServerPlugin from "../../../../plugins/mcp/src/server.ts";
 import monitorsServerPlugin from "../../../../plugins/monitors/src/server.ts";
+import notificationsServerPlugin from "../../../../plugins/notifications/src/server.ts";
 import type { RinEnv } from "../env.ts";
 import type { RegisteredServerPluginEntry } from "../plugin-host.ts";
 import { handleQueue } from "../runtime.ts";
@@ -32,7 +32,7 @@ export const TEST_BUILTIN_PLUGINS: readonly RegisteredServerPluginEntry[] = [
   mcpServerPlugin,
   monitorsServerPlugin,
   incidentsServerPlugin,
-  alertWebhooksServerPlugin,
+  notificationsServerPlugin,
 ].map(toEntry);
 
 export interface MockTaskQueue {

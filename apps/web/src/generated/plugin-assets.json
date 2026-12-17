@@ -1,5 +1,7 @@
 {
-  "themes": {},
+  "themes": {
+    "status": "src/generated/styles/theme-status.less"
+  },
   "modules": {
     "status-page": "src/generated/styles/plugin-status-page.less"
   },

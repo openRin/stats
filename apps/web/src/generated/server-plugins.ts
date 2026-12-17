@@ -4,9 +4,9 @@ import type { BundledMigration } from "@openrin/db/migrations";
 import type { ReconcilePluginEntry } from "@openrin/plugin-kernel";
 import type { PluginConfigSchema } from "@openrin/plugin-kernel/schema";
 import type { PluginMigration, ServerPluginDefinition } from "@openrin/plugin-kernel/server";
-import migs5 from "../../../../plugins/monitors/src/migrations.ts";
-import migs6 from "../../../../plugins/incidents/src/migrations.ts";
-import migs8 from "../../../../plugins/alert-webhooks/src/migrations.ts";
+import migs5 from "../../../../plugins/notifications/src/migrations.ts";
+import migs7 from "../../../../plugins/monitors/src/migrations.ts";
+import migs8 from "../../../../plugins/incidents/src/migrations.ts";
 
 export interface BundledServerPluginEntry extends ReconcilePluginEntry {
   readonly manifest: FeatureManifest;
@@ -32,6 +32,14 @@ export const BUNDLED_SERVER_PLUGINS: readonly BundledServerPluginEntry[] = [{
   loadConfigSchema: undefined,
   migrations: undefined,
 }, {
+  id: "notifications",
+  defaultEnabled: true,
+  locked: false,
+  manifest: {"id":"notifications","name":"Notifications","description":"Unified notification hub supporting Webhook, Resend, Cloudflare Email, and plugin channels","i18n":{"zh-CN":{"name":"通知中心","description":"统一通知渠道中心，支持 Webhook、Resend、Cloudflare 邮件发送服务及第三方插件扩展"},"zh-TW":{"name":"通知中心","description":"統一通知管道中心，支援 Webhook、Resend、Cloudflare 郵件發送服務與第三方外掛擴充"},"ja":{"name":"通知センター","description":"Webhook・Resend・Cloudflare Email・プラグイン拡張を統合管理する通知ハブ"}},"version":"1.0.0","defaultEnabled":true,"slots":[],"community":false,"locked":false},
+  load: () => import("../../../../plugins/notifications/src/server.ts").then((m) => m.default as ServerPluginDefinition),
+  loadConfigSchema: undefined,
+  migrations: (migs5 as readonly PluginMigration[]),
+}, {
   id: "mcp",
   defaultEnabled: true,
   locked: false,
@@ -46,7 +54,7 @@ export const BUNDLED_SERVER_PLUGINS: readonly BundledServerPluginEntry[] = [{
   manifest: {"id":"monitors","name":"Service Monitors","description":"Edge uptime monitors, Cron + Queue HTTP probes, and status transition events","i18n":{"zh-CN":{"name":"服务监控","description":"边缘可用性拨测、定时巡检队列与状态变更事件"},"zh-TW":{"name":"服務監控","description":"邊緣可用性撥測、定時巡檢佇列與狀態變更事件"},"ja":{"name":"サービス監視","description":"エッジ稼働監視、Cron・Queue による HTTP プローブと状態変更イベント"}},"version":"1.0.0","defaultEnabled":true,"slots":[],"community":false,"locked":false},
   load: () => import("../../../../plugins/monitors/src/server.ts").then((m) => m.default as ServerPluginDefinition),
   loadConfigSchema: undefined,
-  migrations: (migs5 as readonly PluginMigration[]),
+  migrations: (migs7 as readonly PluginMigration[]),
 }, {
   id: "incidents",
   defaultEnabled: true,
@@ -54,16 +62,8 @@ export const BUNDLED_SERVER_PLUGINS: readonly BundledServerPluginEntry[] = [{
   manifest: {"id":"incidents","name":"Incident Desk","description":"Automated incident lifecycle from monitor events and inbound alert emails","i18n":{"zh-CN":{"name":"故障事件台","description":"基于拨测事件与入站告警邮件的自动化故障流转"},"zh-TW":{"name":"故障事件台","description":"基於撥測事件與入站告警郵件的自動化故障流轉"},"ja":{"name":"インシデント管理","description":"監視イベントと受信アラートメールによる自動インシデント管理"}},"version":"1.0.0","defaultEnabled":true,"slots":[],"community":false,"locked":false},
   load: () => import("../../../../plugins/incidents/src/server.ts").then((m) => m.default as ServerPluginDefinition),
   loadConfigSchema: undefined,
-  migrations: (migs6 as readonly PluginMigration[]),
-}, {
-  id: "alert-webhooks",
-  defaultEnabled: true,
-  locked: false,
-  manifest: {"id":"alert-webhooks","name":"Alert Webhooks","description":"Decoupled HMAC-signed webhook delivery and audit log for incident events","i18n":{"zh-CN":{"name":"告警 Webhook","description":"基于事件总线的解耦 HMAC 签名告警投递与投递日志"},"zh-TW":{"name":"告警 Webhook","description":"基於事件匯流排的解耦 HMAC 簽章告警投遞與投遞紀錄"},"ja":{"name":"アラート Webhook","description":"インシデントイベント用の HMAC 署名付き Webhook 配信と監査ログ"}},"version":"1.0.0","defaultEnabled":true,"slots":[],"community":false,"locked":false},
-  load: () => import("../../../../plugins/alert-webhooks/src/server.ts").then((m) => m.default as ServerPluginDefinition),
-  loadConfigSchema: undefined,
   migrations: (migs8 as readonly PluginMigration[]),
 }];
-export const BUNDLED_PLUGIN_MIGRATIONS: readonly BundledMigration[] = [...(migs5 as readonly PluginMigration[]).map((m) => ({ name: `plugin:monitors:${m.name}`, sql: m.sql, pluginId: "monitors", ownedTables: m.ownedTables })), ...(migs6 as readonly PluginMigration[]).map((m) => ({ name: `plugin:incidents:${m.name}`, sql: m.sql, pluginId: "incidents", ownedTables: m.ownedTables })), ...(migs8 as readonly PluginMigration[]).map((m) => ({ name: `plugin:alert-webhooks:${m.name}`, sql: m.sql, pluginId: "alert-webhooks", ownedTables: m.ownedTables }))];
-export const BUNDLED_FEATURE_MANIFESTS: readonly FeatureManifest[] = [BUNDLED_SERVER_PLUGINS[0]!.manifest, BUNDLED_SERVER_PLUGINS[1]!.manifest, {"id":"modules","name":"Modules & Plugins","description":"Manage built-in modules, community plugins, configuration, and GitHub App deployment","i18n":{"zh-CN":{"name":"功能模块","description":"管理内置功能模块、社区插件、插件配置与 GitHub App 部署"},"zh-TW":{"name":"功能模組","description":"管理內建功能模組、社群外掛、外掛設定與 GitHub App 部署"},"ja":{"name":"モジュール","description":"組み込みモジュール、コミュニティプラグイン、設定、GitHub App デプロイの管理"}},"version":"1.0.0","defaultEnabled":true,"slots":[],"community":false,"locked":true}, {"id":"renderer-jsx","name":"JSX Edge Renderer","description":"Synchronous Micro-JSX SSR document renderer service","i18n":{"zh-CN":{"name":"JSX 渲染引擎","description":"基于 JSX 的边缘服务端渲染与局部动态片段"},"zh-TW":{"name":"JSX 渲染引擎","description":"基於 JSX 的邊緣伺服器端渲染與局部動態片段"},"ja":{"name":"JSX レンダラー","description":"JSX ベースのエッジ SSR レンダリングとライブフラグメント"}},"version":"1.0.0","defaultEnabled":true,"slots":[],"community":false,"locked":true}, BUNDLED_SERVER_PLUGINS[2]!.manifest, BUNDLED_SERVER_PLUGINS[3]!.manifest, BUNDLED_SERVER_PLUGINS[4]!.manifest, {"id":"status-page","name":"Status Page","description":"Public service status dashboard, incident timeline, live pulse fragment, and SVG status badges","i18n":{"zh-CN":{"name":"公开状态页","description":"公开服务状态看板、故障时间线、实时心跳片段与 SVG 状态徽章"},"zh-TW":{"name":"公開狀態頁","description":"公開服務狀態看板、故障時間線、即時心跳片段與 SVG 狀態徽章"},"ja":{"name":"ステータスページ","description":"公開ステータスダッシュボード、インシデント履歴、ライブ更新と SVG バッジ"}},"version":"1.0.0","defaultEnabled":true,"slots":[],"community":false,"locked":false}, BUNDLED_SERVER_PLUGINS[5]!.manifest];
+export const BUNDLED_PLUGIN_MIGRATIONS: readonly BundledMigration[] = [...(migs5 as readonly PluginMigration[]).map((m) => ({ name: `plugin:notifications:${m.name}`, sql: m.sql, pluginId: "notifications", ownedTables: m.ownedTables })), ...(migs7 as readonly PluginMigration[]).map((m) => ({ name: `plugin:monitors:${m.name}`, sql: m.sql, pluginId: "monitors", ownedTables: m.ownedTables })), ...(migs8 as readonly PluginMigration[]).map((m) => ({ name: `plugin:incidents:${m.name}`, sql: m.sql, pluginId: "incidents", ownedTables: m.ownedTables }))];
+export const BUNDLED_FEATURE_MANIFESTS: readonly FeatureManifest[] = [BUNDLED_SERVER_PLUGINS[0]!.manifest, BUNDLED_SERVER_PLUGINS[1]!.manifest, {"id":"modules","name":"Modules & Plugins","description":"Manage built-in modules, community plugins, configuration, and GitHub App deployment","i18n":{"zh-CN":{"name":"功能模块","description":"管理内置功能模块、社区插件、插件配置与 GitHub App 部署"},"zh-TW":{"name":"功能模組","description":"管理內建功能模組、社群外掛、外掛設定與 GitHub App 部署"},"ja":{"name":"モジュール","description":"組み込みモジュール、コミュニティプラグイン、設定、GitHub App デプロイの管理"}},"version":"1.0.0","defaultEnabled":true,"slots":[],"community":false,"locked":true}, {"id":"renderer-jsx","name":"JSX Edge Renderer","description":"Synchronous Micro-JSX SSR document renderer service","i18n":{"zh-CN":{"name":"JSX 渲染引擎","description":"基于 JSX 的边缘服务端渲染与局部动态片段"},"zh-TW":{"name":"JSX 渲染引擎","description":"基於 JSX 的邊緣伺服器端渲染與局部動態片段"},"ja":{"name":"JSX レンダラー","description":"JSX ベースのエッジ SSR レンダリングとライブフラグメント"}},"version":"1.0.0","defaultEnabled":true,"slots":[],"community":false,"locked":true}, {"id":"themes","name":"Themes & Appearance","description":"Theme switcher, appearance settings, and dashboard theme summary","i18n":{"zh-CN":{"name":"主题管理","description":"站点主题切换、外观参数配置与首页主题卡片"},"zh-TW":{"name":"主題管理","description":"站點主題切換、外觀參數設定與首頁主題卡片"},"ja":{"name":"テーマ管理","description":"サイトテーマ切り替え、外観設定とダッシュボード表示"}},"version":"1.0.0","defaultEnabled":true,"slots":[],"community":false,"locked":false}, BUNDLED_SERVER_PLUGINS[2]!.manifest, BUNDLED_SERVER_PLUGINS[3]!.manifest, BUNDLED_SERVER_PLUGINS[4]!.manifest, BUNDLED_SERVER_PLUGINS[5]!.manifest, {"id":"status-page","name":"Status Page","description":"Public service status dashboard, incident timeline, live pulse fragment, and SVG status badges","i18n":{"zh-CN":{"name":"公开状态页","description":"公开服务状态看板、故障时间线、实时心跳片段与 SVG 状态徽章"},"zh-TW":{"name":"公開狀態頁","description":"公開服務狀態看板、故障時間線、即時心跳片段與 SVG 狀態徽章"},"ja":{"name":"ステータスページ","description":"公開ステータスダッシュボード、インシデント履歴、ライブ更新と SVG バッジ"}},"version":"1.0.0","defaultEnabled":true,"slots":[],"community":false,"locked":false}];
 export const FORCED_MODULE_IDS: readonly string[] = ["admin-console","auth","modules","renderer-jsx"];
