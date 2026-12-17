@@ -249,19 +249,22 @@ describe("RIN_PLUGINS parser and sync", () => {
         true,
       );
 
-      // Reserved built-in ID collision must fail
+      // Duplicate theme ID collision must fail
       await Bun.write(
         resolve(ws, "fixtures/demo-theme/rin-plugin.json"),
         JSON.stringify({
           manifestVersion: 2,
-          id: "classic",
+          id: "demo-theme",
           kind: "theme",
-          name: "Classic Override",
+          name: "Demo Theme",
           entry: "./src/index.ts",
         }),
       );
       await expect(
-        syncPlugins({ rawEnv: "local:./fixtures/demo-theme", workspaceRoot: ws }),
+        syncPlugins({
+          rawEnv: "local:./fixtures/demo-theme,local:./fixtures/demo-theme",
+          workspaceRoot: ws,
+        }),
       ).rejects.toThrow("Duplicate or reserved theme id");
 
       // Empty env restores clean stub

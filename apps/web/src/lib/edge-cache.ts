@@ -12,7 +12,6 @@ interface EpochMarkerPayload {
 const EDGE_FRESH_MS = 60_000;
 const EDGE_STALE_MS = 600_000;
 const EPOCH_PATH = "/__rin_meta/epoch";
-const LOCALE_PREFIX_RE = /^\/[a-z]{2}(?:-[a-z]{2})?(?=\/|$)/i;
 
 let isolateKnownEpoch = 0;
 let isolateInvalidatedAt = 0;
@@ -32,12 +31,6 @@ function getDefaultEdgeCache(): Cache | null {
 export function normalizeCacheUrl(requestUrl: string): URL {
   const url = new URL(requestUrl);
   url.hash = "";
-  const strippedPath = url.pathname.replace(LOCALE_PREFIX_RE, "") || "/";
-  if (strippedPath === "/search") {
-    const q = url.searchParams.get("q")?.trim() ?? "";
-    url.search = q ? `?q=${encodeURIComponent(q)}` : "";
-    return url;
-  }
   const page = url.searchParams.get("page")?.trim() ?? "";
   url.search = /^[1-9]\d{0,4}$/.test(page) && page !== "1" ? `?page=${page}` : "";
   return url;

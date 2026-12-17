@@ -30,9 +30,7 @@ export const authPluginApi = {
   },
 
   async updateUser(id: number, input: UpdateUserInput): Promise<{ user: UserDTO }> {
-    const res = await mutateJson<{ user: UserDTO }>("PATCH", `/api/v1/users/${id}`, input, [
-      "/api/v1/admin/media",
-    ]);
+    const res = await mutateJson<{ user: UserDTO }>("PATCH", `/api/v1/users/${id}`, input);
     patchCache<UsersListResponse>("/api/v1/users", (prev) => ({
       ...prev,
       items: prev.items.map((u) => (u.id === id ? res.user : u)),
@@ -41,9 +39,7 @@ export const authPluginApi = {
   },
 
   async deleteUser(id: number): Promise<{ ok: boolean }> {
-    const res = await mutateJson<{ ok: boolean }>("DELETE", `/api/v1/users/${id}`, undefined, [
-      "/api/v1/admin/media",
-    ]);
+    const res = await mutateJson<{ ok: boolean }>("DELETE", `/api/v1/users/${id}`);
     patchCache<UsersListResponse>("/api/v1/users", (prev) => ({
       ...prev,
       items: prev.items.filter((u) => u.id !== id),

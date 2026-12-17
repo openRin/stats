@@ -1,46 +1,5 @@
-import { SETTING_KEYS } from "@openrin/core";
-import { type AdminSettingsSection, defineServerPlugin } from "@openrin/plugin-kernel/server";
-import { safeJsonParse } from "@openrin/server/utils";
+import { defineServerPlugin } from "@openrin/plugin-kernel/server";
 import { oauthSettingsSection } from "./settings.ts";
-
-interface StoredTurnstilePublic {
-  enabled: boolean;
-  siteKey: string;
-}
-
-const turnstileSettingsSection: AdminSettingsSection = {
-  id: "turnstile",
-  read({ byKey }) {
-    const pub = safeJsonParse<StoredTurnstilePublic>(byKey.get(SETTING_KEYS.TURNSTILE_PUBLIC), {
-      enabled: false,
-      siteKey: "",
-    });
-    const secret = safeJsonParse<string>(byKey.get(SETTING_KEYS.TURNSTILE_SECRET), "");
-    return {
-      enabled: Boolean(pub.enabled),
-      siteKey: pub.siteKey ?? "",
-      hasSecretKey: Boolean(secret),
-    };
-  },
-  write({ input, updates }) {
-    updates.push({
-      key: SETTING_KEYS.TURNSTILE_PUBLIC,
-      value: {
-        enabled: Boolean(input.enabled),
-        siteKey: String(input.siteKey ?? "").trim(),
-      },
-      isPublic: true,
-    });
-    const nextSecret = String(input.secretKey ?? "").trim();
-    if (nextSecret) {
-      updates.push({
-        key: SETTING_KEYS.TURNSTILE_SECRET,
-        value: nextSecret,
-        isPublic: false,
-      });
-    }
-  },
-};
 
 export const authServerPlugin = defineServerPlugin({
   id: "auth",
@@ -66,11 +25,7 @@ export const authServerPlugin = defineServerPlugin({
     ctx.onDispose(
       router.lazy("/v1/setup", () => import("./setup.ts").then((m) => m.createSetupRoutes())),
     );
-    ctx.on("admin:settings-sections", (sections) => [
-      ...sections,
-      oauthSettingsSection,
-      turnstileSettingsSection,
-    ]);
+    ctx.on("admin:settings-sections", (sections) => [...sections, oauthSettingsSection]);
 
     ctx.inject(["cron"], (cronCtx) => {
       const cron = cronCtx.require("cron");

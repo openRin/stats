@@ -7,7 +7,8 @@ Edge-native service availability monitoring, incident desk, public status page, 
 - **`monitors`**: D1-backed HTTP availability targets (`AdminResource`), `Cron` + `Queue` probe scheduling, `monitor:status-changed` events, dashboard overview widget, and MCP tools (`list_monitors`, `probe_monitor`).
 - **`incidents`**: Automated incident lifecycle driven by `monitor:status-changed` events and inbound Cloudflare Email Routing alert emails (`EmailService`), plus MCP tools (`list_incidents`, `create_incident`, `resolve_incident`).
 - **`status-page`**: Public SSR status dashboard (`/`), incident timeline (`/incidents`, `/incidents/:id`), live-refreshing `/_live/` pulse fragment (`status:pulse`), and dynamic SVG status badges (`/badge/:slug.svg`).
-- **`alert-webhooks`**: Decoupled EventBus subscriber delivering HMAC-SHA256 signed webhooks via Queue with a read-only delivery audit log.
+- **`notifications`**: Decoupled EventBus subscriber delivering HMAC-SHA256 signed webhooks and alert emails via Queue with a read-only delivery audit log.
+- **`themes` & `theme-status`**: Status-page theme switcher and appearance configuration.
 - **Core Shell Plugins**: `admin-console`, `auth`, `modules`, `renderer-jsx`, `mcp`.
 
 ## Development

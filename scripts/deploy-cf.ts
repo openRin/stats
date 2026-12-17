@@ -7,31 +7,6 @@ import {
   type RemoteWorkerBinding,
 } from "./cf-bindings.ts";
 
-async function ensureR2Bucket(opts: {
-  accountId: string;
-  apiToken: string;
-  bucketName: string;
-  root: string;
-}): Promise<{ ok: true; created: boolean } | { ok: false; skippedReason: string }> {
-  if (!opts.accountId || !opts.apiToken) {
-    return { ok: false, skippedReason: "missing CLOUDFLARE_ACCOUNT_ID or CLOUDFLARE_API_TOKEN" };
-  }
-  const res = await fetch(
-    `https://api.cloudflare.com/client/v4/accounts/${opts.accountId}/r2/buckets`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${opts.apiToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ name: opts.bucketName }),
-    },
-  );
-  if (res.ok) return { ok: true, created: true };
-  if (res.status === 409) return { ok: true, created: false };
-  return { ok: false, skippedReason: `Cloudflare API HTTP ${res.status}` };
-}
-
 interface WranglerD1Entry {
   uuid?: string;
   id?: string;
@@ -427,7 +402,6 @@ async function main() {
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
-  const mediaBucketName = process.env.MEDIA_BUCKET_NAME?.trim() || "";
 
   if (customDomains.length > 0) {
     distConfig.routes = customDomains.map((pattern) => ({ pattern, custom_domain: true }));
@@ -435,33 +409,6 @@ async function main() {
       ...(distConfig.vars ?? {}),
       SITE_ORIGIN: `https://${customDomains[0]}`,
     };
-  }
-
-  if (mediaBucketName) {
-    const bucketRes = await ensureR2Bucket({
-      accountId,
-      apiToken,
-      bucketName: mediaBucketName,
-      root,
-    });
-    if (bucketRes.ok) {
-      console.log(
-        bucketRes.created
-          ? `Created R2 media bucket "${mediaBucketName}".`
-          : `Using existing R2 media bucket "${mediaBucketName}".`,
-      );
-    } else {
-      console.warn(
-        `Skipped auto-creating R2 media bucket "${mediaBucketName}": ${bucketRes.skippedReason}`,
-      );
-    }
-    const existingBuckets = Array.isArray(distConfig.r2_buckets) ? distConfig.r2_buckets : [];
-    if (!existingBuckets.some((b) => b.binding === "MEDIA_BUCKET")) {
-      distConfig.r2_buckets = [
-        ...existingBuckets,
-        { binding: "MEDIA_BUCKET", bucket_name: mediaBucketName },
-      ];
-    }
   }
 
   if (remoteBindings.length > 0) {

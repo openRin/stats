@@ -1,47 +1,26 @@
 <script setup lang="ts">
-import {
-  isModuleEnabled,
-  type SettingsFormState,
-  sessionState,
-  useAdminI18n,
-  useAvatarUpload,
-} from "@openrin/admin-runtime";
+import { type SettingsFormState, useAdminI18n } from "@openrin/admin-runtime";
 import { AdminSectionCard } from "@openrin/admin-ui";
 import { LOCALE_LABELS, SUPPORTED_LOCALES, type SupportedLocale } from "@openrin/contracts";
 import {
   RinButton,
   RinCard,
   RinColumn,
-  RinImageUpload,
   RinInput,
   RinRow,
   RinSelect,
   RinTextarea,
-  toast,
 } from "@openrin/ui";
-import { ChevronDown, User } from "lucide-vue-next";
-import { computed, ref } from "vue";
+import { ChevronDown } from "lucide-vue-next";
+import { ref } from "vue";
 
 const props = defineProps<{
   form: SettingsFormState;
 }>();
 
 const { localeSelectOptions, t } = useAdminI18n();
-const { uploadAvatar, avatarLabels } = useAvatarUpload();
 
-const hasMediaModule = computed(() => isModuleEnabled("media"));
 const advancedExpanded = ref(false);
-
-function applyAdminAvatar(openUrl?: (url?: string) => Promise<void>) {
-  const url = sessionState.user?.avatarUrl?.trim();
-  if (!url) {
-    toast.info(t("adminSettings.noAdminAvatar"));
-    return;
-  }
-  if (openUrl) {
-    void openUrl(url);
-  }
-}
 
 function toggleLocale(loc: SupportedLocale) {
   if (props.form.enabledLocales.includes(loc)) {
@@ -66,33 +45,7 @@ function toggleLocale(loc: SupportedLocale) {
       v-model="props.form.siteDescription"
       :label="t('adminSettings.siteDescription')"
     />
-    <RinImageUpload
-      v-if="hasMediaModule"
-      v-model="props.form.siteFavicon"
-      :upload-fn="uploadAvatar"
-      :label="t('adminSettings.siteFavicon')"
-      :labels="avatarLabels"
-      :aspect-ratio="1"
-      :output-width="256"
-      :output-radius-ratio="0.22"
-      output-format="webp"
-      shape="rounded"
-    >
-      <template #actions="{ busy, openUrl }">
-        <RinButton
-          type="button"
-          variant="secondary"
-          size="sm"
-          :disabled="busy"
-          @click="applyAdminAvatar(openUrl)"
-        >
-          <User :size="14" />
-          <span>{{ t("adminSettings.useAdminAvatar") }}</span>
-        </RinButton>
-      </template>
-    </RinImageUpload>
     <RinInput
-      v-else
       id="s-favicon"
       v-model="props.form.siteFavicon"
       :label="t('adminSettings.siteFavicon')"

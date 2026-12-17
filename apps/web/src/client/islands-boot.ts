@@ -43,11 +43,10 @@ for (const el of document.querySelectorAll<HTMLElement>(
 
 document.addEventListener("click", (event) => {
   const target = event.target as HTMLElement | null;
-  const trigger = target?.closest<HTMLElement>(
-    "[data-rin-island-trigger], [data-rin-new-comment], [data-rin-comment-reply-id]",
-  );
+  const trigger = target?.closest<HTMLElement>("[data-rin-island-trigger]");
   if (!trigger) return;
-  const islandName = trigger.dataset.rinIslandTrigger || "Comments";
+  const islandName = trigger.dataset.rinIslandTrigger;
+  if (!islandName) return;
   const islandEl = document.querySelector<HTMLElement>(
     `[data-rin-island="${CSS.escape(islandName)}"]:not([data-rin-mounted])`,
   );

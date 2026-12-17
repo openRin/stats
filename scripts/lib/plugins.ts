@@ -54,7 +54,7 @@ export interface PluginStylesConfig {
   modules: Record<string, string>;
 }
 
-const BUILTIN_THEME_IDS = new Set(["classic"]);
+const BUILTIN_THEME_IDS = new Set<string>();
 const GITHUB_SEGMENT_RE = /^[a-zA-Z0-9._-]+$/;
 
 function validateGitHubSegment(value: string, label: string, raw: string): string {
