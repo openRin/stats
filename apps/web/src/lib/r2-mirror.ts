@@ -5,8 +5,7 @@ import {
   normalizeR2CacheConfig,
   type R2CacheConfig,
 } from "@openrin/contracts";
-import { readSetting, SETTING_KEYS } from "@openrin/core";
-import { fetchSiteContextFast } from "@openrin/core/fast-reader";
+import { fetchSiteContextFast, readSetting, SETTING_KEYS } from "@openrin/core";
 import { buildLocalizedPath } from "@openrin/i18n/routing";
 import { type RinEnv, resolveMirrorBucket, resolveTaskQueue } from "@openrin/server";
 import { handleMetaRequest } from "../handlers/meta.ts";

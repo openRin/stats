@@ -273,7 +273,7 @@ describe("RIN_PLUGINS parser and sync", () => {
     }
   });
 
-  test("syncPlugins resolves RIN_BUILTIN_PLUGINS (default 15, opt-in builtin:db-migrator, partial subset, and empty string)", async () => {
+  test("syncPlugins resolves RIN_BUILTIN_PLUGINS (default 11 stats plugins, partial subset, and empty string)", async () => {
     const repoRoot = resolve(import.meta.dir, "../..");
     const ws = mkdtempSync(join(tmpdir(), "rin-builtin-sync-test-"));
     try {
@@ -284,18 +284,16 @@ describe("RIN_PLUGINS parser and sync", () => {
       symlinkSync(resolve(repoRoot, "plugins"), resolve(ws, "plugins"));
 
       const allRes = await syncPlugins({ rawEnv: "", workspaceRoot: ws });
-      expect(allRes.modules.length).toBe(18);
+      expect(allRes.themes).toEqual(["status"]);
+      expect(allRes.modules.length).toBe(10);
       expect(allRes.modules).toContain("admin-console");
       expect(allRes.modules).toContain("auth");
-      expect(allRes.modules).toContain("entries");
+      expect(allRes.modules).toContain("monitors");
+      expect(allRes.modules).toContain("incidents");
+      expect(allRes.modules).toContain("status-page");
       expect(allRes.modules).toContain("notifications");
       expect(allRes.modules).toContain("modules");
-      expect(allRes.modules).not.toContain("db-migrator");
       expect(allRes.modules).toContain("mcp");
-
-      const optInRes = await syncPlugins({ rawEnv: "builtin:db-migrator", workspaceRoot: ws });
-      expect(optInRes.modules.length).toBe(19);
-      expect(optInRes.modules).toContain("db-migrator");
 
       // Verify i18n metadata from rin-plugin.json propagates into generated server & ssr outputs
       const serverCode = readFileSync(
@@ -308,10 +306,10 @@ describe("RIN_PLUGINS parser and sync", () => {
 
       const subsetRes = await syncPlugins({
         rawEnv: "",
-        builtinRawEnv: "auth,entries,media,renderer-jsx,themes",
+        builtinRawEnv: "auth,monitors,renderer-jsx,themes",
         workspaceRoot: ws,
       });
-      expect(subsetRes.modules).toEqual(["auth", "entries", "media", "renderer-jsx", "themes"]);
+      expect(subsetRes.modules).toEqual(["auth", "monitors", "renderer-jsx", "themes"]);
 
       const noneRes = await syncPlugins({
         rawEnv: "",
@@ -458,7 +456,7 @@ describe("RIN_PLUGINS parser and sync", () => {
     try {
       mkdirSync(resolve(ws, "apps/web/src"), { recursive: true });
       mkdirSync(resolve(ws, "apps/admin/src"), { recursive: true });
-      for (const id of [...PLUGIN_PROFILES.blog, ...PLUGIN_PROFILES.status]) {
+      for (const id of PLUGIN_PROFILES.status) {
         const dir = resolve(ws, "plugins", id, "src");
         if (existsSync(dir)) continue;
         mkdirSync(dir, { recursive: true });
@@ -467,13 +465,20 @@ describe("RIN_PLUGINS parser and sync", () => {
           JSON.stringify({
             manifestVersion: 2,
             id,
-            kind: "plugin",
+            kind: id === "theme-status" ? "theme" : "plugin",
             name: id,
-            server: "./src/server.ts",
+            ...(id === "theme-status" ? { entry: "./src/index.tsx" } : { server: "./src/server.ts" }),
             defaultEnabled: true,
           }),
         );
-        await Bun.write(resolve(dir, "server.ts"), `export default { id: "${id}", apply() {} };\n`);
+        if (id === "theme-status") {
+          await Bun.write(resolve(dir, "index.tsx"), "export default { id: 'status' };\n");
+        } else {
+          await Bun.write(
+            resolve(dir, "server.ts"),
+            `export default { id: "${id}", apply() {} };\n`,
+          );
+        }
       }
 
       const statusRes = await syncPlugins({
@@ -481,21 +486,13 @@ describe("RIN_PLUGINS parser and sync", () => {
         profile: "status",
         workspaceRoot: ws,
       });
-      expect(statusRes.modules).toEqual([...PLUGIN_PROFILES.status]);
-      expect(statusRes.modules).not.toContain("entries");
-      expect(statusRes.modules).not.toContain("comments");
-      expect(statusRes.modules).not.toContain("tags");
+      expect(statusRes.themes).toEqual(["theme-status"]);
+      expect(statusRes.modules).toEqual(
+        PLUGIN_PROFILES.status.filter((id) => id !== "theme-status"),
+      );
       expect(statusRes.modules).toContain("monitors");
       expect(statusRes.modules).toContain("incidents");
       expect(statusRes.modules).toContain("status-page");
-      expect(statusRes.modules).toContain("alert-webhooks");
-
-      const blogRes = await syncPlugins({
-        rawEnv: "",
-        profile: "blog",
-        workspaceRoot: ws,
-      });
-      expect(blogRes.modules).toEqual([...PLUGIN_PROFILES.blog]);
 
       await expect(
         syncPlugins({

@@ -1,8 +1,12 @@
 import { SETTING_KEYS } from "@openrin/core";
 import { type AdminSettingsSection, defineServerPlugin } from "@openrin/plugin-kernel/server";
-import type { StoredTurnstilePublic } from "@openrin/server/turnstile";
 import { safeJsonParse } from "@openrin/server/utils";
 import { oauthSettingsSection } from "./settings.ts";
+
+interface StoredTurnstilePublic {
+  enabled: boolean;
+  siteKey: string;
+}
 
 const turnstileSettingsSection: AdminSettingsSection = {
   id: "turnstile",

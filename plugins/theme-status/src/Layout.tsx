@@ -1,6 +1,8 @@
 import { LOCALE_LABELS } from "@openrin/contracts";
 import { buildLocalizedPath } from "@openrin/i18n/routing";
-import { Icon, InlineScript, type SsrNode, type ThemeLayoutProps } from "@openrin/theme-sdk";
+import { InlineScript, type SsrNode } from "@openrin/jsx";
+import type { ThemeLayoutProps } from "@openrin/theme-sdk";
+import { Icon } from "@openrin/ui/ssr";
 import { Activity, Monitor, Moon, Sun } from "lucide";
 import { STATUS_THEME_LABELS } from "./labels.ts";
 import { BODY_THEME_SCRIPT, HEAD_THEME_SCRIPT } from "./theme-script.ts";

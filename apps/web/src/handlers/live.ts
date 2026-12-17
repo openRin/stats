@@ -1,5 +1,5 @@
 import type { RinD1Database } from "@openrin/contracts/lite";
-import { fetchSiteContextFast } from "@openrin/core/fast-reader";
+import { fetchSiteContextFast } from "@openrin/core";
 import { LiveEngineService } from "@openrin/edge-core/live";
 import { sanitizeRenderedHtml } from "@openrin/markdown/edge";
 import type { RinEnv } from "@openrin/server";

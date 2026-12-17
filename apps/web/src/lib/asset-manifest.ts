@@ -1,4 +1,4 @@
-import type { SsrNode } from "@openrin/theme-sdk";
+import type { SsrNode } from "@openrin/jsx";
 import { jsx } from "@openrin/theme-sdk/jsx-runtime";
 import type { IslandName } from "../ssr/island.tsx";
 
@@ -15,9 +15,7 @@ export interface WebAssetManifest {
 const DEV_MANIFEST: WebAssetManifest = {
   mode: "dev",
   baseCss: "http://localhost:5173/src/styles/main.less",
-  themeCss: {
-    classic: "http://localhost:5173/src/styles/theme-classic.less",
-  },
+  themeCss: {},
   islandsEntry: "http://localhost:5173/src/client/islands-boot.ts",
   enhancerEntry: "http://localhost:5173/src/client/enhancer.ts",
   islandPreloads: {},

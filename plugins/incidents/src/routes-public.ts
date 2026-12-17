@@ -1,5 +1,5 @@
 import type { RinD1Database } from "@openrin/contracts";
-import { isMissingTableError } from "@openrin/core/fast-reader";
+import { isMissingTableError } from "@openrin/core";
 import type { ServerEnv } from "@openrin/server";
 import { Router } from "@openrin/server";
 import type { IncidentRow } from "./repository.ts";

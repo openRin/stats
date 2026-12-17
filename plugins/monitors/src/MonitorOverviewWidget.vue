@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { apiRequest, useAdminI18n } from "@openrin/admin-sdk";
+import { apiRequest, useAdminI18n } from "@openrin/admin-runtime";
 import { RinBadge, RinButton, RinCard, RinColumn, RinGrid, RinRow } from "@openrin/ui";
 import { Activity, ArrowRight } from "lucide-vue-next";
 import { computed, onMounted, ref } from "vue";

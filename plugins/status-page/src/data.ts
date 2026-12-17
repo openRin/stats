@@ -1,5 +1,5 @@
 import type { RinD1Database } from "@openrin/contracts/lite";
-import { isMissingTableError } from "@openrin/core/fast-reader";
+import { isMissingTableError } from "@openrin/core";
 
 export interface StatusMonitorItem {
   readonly id: number;

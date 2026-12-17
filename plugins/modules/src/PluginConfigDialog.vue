@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { coreApi, useAdminI18n } from "@openrin/admin-sdk";
+import { coreApi, useAdminI18n } from "@openrin/admin-runtime";
+import { SchemaFieldList } from "@openrin/admin-ui";
 import { type PluginRuntimeInfoDTO, resolveLocalizedMetadata } from "@openrin/contracts";
 import { type PluginConfigField, SECRET_MASK_SENTINEL } from "@openrin/plugin-kernel/schema";
 import { RinButton, RinColumn, RinDialog, RinRow, toast } from "@openrin/ui";
 import { computed, ref, watch } from "vue";
-import SchemaFieldList from "./SchemaFieldList.vue";
 
 const open = defineModel<boolean>("open", { default: false });
 

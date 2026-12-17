@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import "./themes.less";
 import { defineAdminPlugin } from "@openrin/plugin-kernel/admin";
 import { Palette } from "lucide-vue-next";

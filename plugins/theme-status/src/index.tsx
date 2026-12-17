@@ -1,13 +1,12 @@
 import { buildLocalizedPath } from "@openrin/i18n/routing";
+import type { SsrNode } from "@openrin/jsx";
 import {
-  Column,
   defineTheme,
   type NotFoundPageViewModel,
-  type SsrNode,
-  Text,
   type ThemeLayoutProps,
   type ThemePageProps,
 } from "@openrin/theme-sdk";
+import { Column, Text } from "@openrin/ui/ssr";
 import { StatusLayout } from "./Layout.tsx";
 import { themeStatusMeta, themeStatusSettingsSchema } from "./meta.ts";
 

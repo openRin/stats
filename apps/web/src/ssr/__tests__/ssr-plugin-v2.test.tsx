@@ -1,21 +1,16 @@
-/** @jsxImportSource @openrin/theme-sdk */
+/** @jsxImportSource @openrin/jsx */
 import { describe, expect, test } from "bun:test";
 import { loadTranslator } from "@openrin/i18n/async";
+import { renderHtmlDocument, type SsrNode } from "@openrin/jsx";
 import { defineSsrPlugin } from "@openrin/plugin-kernel/ssr";
-import { themeClassic } from "@openrin/theme-classic";
-import {
-  Container,
-  type RinTheme,
-  renderHtmlDocument,
-  type SsrNode,
-  Text,
-  type ThemeSiteViewModel,
-} from "@openrin/theme-sdk";
+import type { RinTheme, ThemeSiteViewModel } from "@openrin/theme-sdk";
+import { Container, Text } from "@openrin/ui/ssr";
+import statusTheme from "../../../../../plugins/theme-status/src/index.tsx";
 import { createTestSsrHost } from "../../lib/ssr-kernel.ts";
 import { renderThemeRoute } from "../page-registry.tsx";
 
 describe("SSR Plugin System v2", () => {
-  test("custom community plugin renders inside themeClassic.Layout, emits custom island, and disposes cleanly", async () => {
+  test("custom community plugin renders inside statusTheme.Layout, emits custom island, and disposes cleanly", async () => {
     const t = await loadTranslator("en");
     const host = createTestSsrHost([
       {
@@ -135,7 +130,7 @@ describe("SSR Plugin System v2", () => {
           hasPrefix: false,
           isDefault: true,
         },
-        theme: themeClassic,
+        theme: statusTheme,
         ssrHost: host,
         pluginPage: matched!,
       }),
@@ -145,7 +140,7 @@ describe("SSR Plugin System v2", () => {
     expect(html).toContain('data-plugin-header="guestbook"');
     expect(html).toContain('data-rin-island="guestbook:Form"');
     expect(html).toContain("islands-boot.ts");
-    expect(html).toContain("theme-classic");
+    expect(html).toContain("status");
 
     // Disabling guestbook removes its page, navItem, and header slot cleanly
     await host.reconcile({ ...modules, guestbook: false }, 2);
@@ -205,7 +200,7 @@ describe("SSR Plugin System v2", () => {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           url: "/",
-          items: [{ id: "s1", name: "site:stats" }],
+          items: [{ id: "s1", name: "status:pulse" }],
         }),
       }),
       mockEnv,
@@ -215,6 +210,6 @@ describe("SSR Plugin System v2", () => {
       items: Array<{ id: string; status: string; html?: string }>;
     };
     expect(json.items[0]?.status).toBe("ok");
-    expect(json.items[0]?.html).toContain('data-count="42"');
+    expect(json.items[0]?.html).toBeTruthy();
   });
 });

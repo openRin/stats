@@ -3,7 +3,6 @@ import { LayoutDashboard, Settings } from "lucide-vue-next";
 import AdminSystemNotices from "./AdminSystemNotices.vue";
 import GeneralSettingsSection from "./GeneralSettingsSection.vue";
 import R2CacheSettingsSection from "./R2CacheSettingsSection.vue";
-import SiteMirrorSettingsSection from "./SiteMirrorSettingsSection.vue";
 
 export const adminConsoleAdminPlugin = defineAdminPlugin({
   id: "admin-console",
@@ -59,13 +58,6 @@ export const adminConsoleAdminPlugin = defineAdminPlugin({
         id: "general-settings",
         component: GeneralSettingsSection,
         order: 1,
-      }),
-    );
-    ctx.onDispose(
-      admin.addSlot("settings:sections", {
-        id: "site-mirror",
-        component: SiteMirrorSettingsSection,
-        order: 5,
       }),
     );
     ctx.onDispose(

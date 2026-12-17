@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import {
-  AdminListState,
   sessionState,
   setSessionUser,
   toastApiError,
   useAdminI18n,
   useAvatarUpload,
   useCachedList,
-} from "@openrin/admin-sdk";
+} from "@openrin/admin-runtime";
+import { AdminListState } from "@openrin/admin-ui";
 import { ROLES, type Role, type UserDTO } from "@openrin/contracts";
 import {
   confirmDialog,

@@ -1,5 +1,5 @@
-/** @jsxImportSource @openrin/theme-sdk */
-import { Badge, Row, Text } from "@openrin/theme-sdk";
+/** @jsxImportSource @openrin/jsx */
+import { Badge, Row, Text } from "@openrin/ui/ssr";
 import type { StatusIncidentItem } from "../data.ts";
 import type { StatusPageLabels } from "../i18n.ts";
 

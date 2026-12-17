@@ -1,15 +1,13 @@
 <script setup lang="ts">
 import {
-  AdminBatchBar,
-  AdminBatchControls,
-  AdminListState,
   copyWithToast,
   formatIsoDate,
   toastApiError,
   useAdminI18n,
   useBatchSelection,
   useCachedList,
-} from "@openrin/admin-sdk";
+} from "@openrin/admin-runtime";
+import { AdminBatchBar, AdminBatchControls, AdminListState } from "@openrin/admin-ui";
 import type { PatDTO } from "@openrin/contracts";
 import {
   confirmDialog,

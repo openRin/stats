@@ -65,7 +65,6 @@ export default defineConfig({
         islands: "src/client/islands-boot.ts",
         enhancer: "src/client/enhancer.ts",
         main: "src/styles/main.less",
-        "theme-classic": "src/styles/theme-classic.less",
         ...readPluginStyleInputs(),
       },
     },

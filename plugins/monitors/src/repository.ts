@@ -1,5 +1,5 @@
 import type { RinD1Database } from "@openrin/contracts";
-import { isMissingTableError } from "@openrin/core/fast-reader";
+import { isMissingTableError } from "@openrin/core";
 import type { D1ResourceSourceConfig } from "@openrin/edge-core";
 import type { MonitorRow } from "./probe.ts";
 

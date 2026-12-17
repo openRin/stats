@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { AdminSkeleton, coreApi, SchemaFieldList, useAdminI18n } from "@openrin/admin-sdk";
+import { coreApi, useAdminI18n } from "@openrin/admin-runtime";
+import { AdminSkeleton, SchemaFieldList } from "@openrin/admin-ui";
 import type {
   ResourceActionSpec,
   ResourceColumnSpec,

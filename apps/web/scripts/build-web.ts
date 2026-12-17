@@ -15,9 +15,7 @@ export function createAssetManifest(manifest: Manifest): WebAssetManifest {
   }
 
   const islandEntries: Record<string, string> = {};
-  const themeCss: Record<string, string> = {
-    classic: `/${entry("src/styles/theme-classic.less").file}`,
-  };
+  const themeCss: Record<string, string> = {};
   const pluginCss: Record<string, string> = {};
   try {
     const pluginAssets = JSON.parse(

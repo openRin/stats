@@ -1,5 +1,5 @@
 import type { RinD1Database } from "@openrin/contracts/lite";
-import { isMissingTableError } from "@openrin/core/fast-reader";
+import { isMissingTableError } from "@openrin/core";
 import { getStatusLabels } from "./i18n.ts";
 
 export async function renderLivePulseFragment(opts: {

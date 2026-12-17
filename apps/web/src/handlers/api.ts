@@ -6,7 +6,6 @@ import {
   resolveTaskQueue,
   type ServerEnv,
 } from "@openrin/server";
-import { requireTaskQueue } from "@openrin/server/task-queue";
 import { THEME_METADATA_LIST } from "../../rin.config.ts";
 import { API_AOT_DISPATCH } from "../generated/api-dispatch.ts";
 import {
@@ -36,48 +35,6 @@ function getApiRouter(): { router: Router<ServerEnv>; bootMs: number } {
         featureManifests: BUNDLED_FEATURE_MANIFESTS,
         lockedModuleIds: FORCED_MODULE_IDS,
         aotDispatch: API_AOT_DISPATCH,
-        onMirrorSync: async (origin, env, options) => {
-          const { createInitialMirrorJob, writeMirrorSyncProgress } = await import(
-            "../lib/r2-mirror.ts"
-          );
-          const mirror = resolveMirrorBucket(env);
-          if (!mirror) {
-            return {
-              ok: true,
-              scope: "full",
-              written: 0,
-              deleted: 0,
-              purged: 0,
-              durationMs: 0,
-              skipped: true,
-            };
-          }
-          const queue = requireTaskQueue(env);
-          const job = createInitialMirrorJob();
-          await writeMirrorSyncProgress(mirror.bucket, job).catch(() => {});
-          await queue.binding.send({
-            type: "mirror:sync",
-            data: {
-              origin,
-              pathname: "/api/v1/admin/mirror/sync",
-              method: "POST",
-              cacheScopeHeader: "full",
-              trackProgress: Boolean(options?.background ?? true),
-              startedAt: job.startedAt,
-            },
-          });
-          return {
-            ok: true,
-            scope: "full",
-            written: 0,
-            deleted: 0,
-            purged: 0,
-            durationMs: 0,
-            accepted: true,
-            background: true,
-            job,
-          };
-        },
       }),
     );
     apiRouter = root;

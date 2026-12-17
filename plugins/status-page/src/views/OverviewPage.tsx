@@ -1,13 +1,7 @@
-/** @jsxImportSource @openrin/theme-sdk */
-import {
-  Column,
-  Container,
-  Icon,
-  type RinTheme,
-  Row,
-  Text,
-  type ThemeSiteViewModel,
-} from "@openrin/theme-sdk";
+/** @jsxImportSource @openrin/jsx */
+
+import type { RinTheme, ThemeSiteViewModel } from "@openrin/theme-sdk";
+import { Column, Container, Icon, Row, Text } from "@openrin/ui/ssr";
 import { Activity, AlertTriangle, CheckCircle2 } from "lucide";
 import type { StatusOverviewData } from "../data.ts";
 import { getStatusLabels, type StatusPageLabels } from "../i18n.ts";

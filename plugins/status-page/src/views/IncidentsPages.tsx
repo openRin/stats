@@ -1,13 +1,7 @@
-/** @jsxImportSource @openrin/theme-sdk */
-import {
-  Column,
-  Container,
-  Icon,
-  type RinTheme,
-  Row,
-  Text,
-  type ThemeSiteViewModel,
-} from "@openrin/theme-sdk";
+/** @jsxImportSource @openrin/jsx */
+
+import type { RinTheme, ThemeSiteViewModel } from "@openrin/theme-sdk";
+import { Column, Container, Icon, Row, Text } from "@openrin/ui/ssr";
 import { ArrowLeft, Clock } from "lucide";
 import type { IncidentDetailData, StatusIncidentItem } from "../data.ts";
 import { getStatusLabels } from "../i18n.ts";
