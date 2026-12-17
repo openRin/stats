@@ -1,77 +1,32 @@
 import type { RinD1Database, RinD1Result } from "@openrin/contracts/lite";
 import type { SsrNode } from "@openrin/jsx";
-
-export interface FastBatchContributor {
-  buildFilter?: (
-    session: unknown,
-    ctx: Record<string, unknown>,
-  ) => {
-    whereSql: string;
-    whereArgs: readonly unknown[];
-    rtt1Statements?: D1PreparedStatement[];
-    parseRtt1?: (
-      results: D1Result<unknown>[],
-      offset: number,
-      state: Record<string, unknown>,
-    ) => number;
-  } | null;
-  buildStatements: (session: unknown, ctx: Record<string, unknown>) => D1PreparedStatement[];
-  parseResults: (
-    results: D1Result<unknown>[],
-    offset: number,
-    state: Record<string, unknown>,
-  ) => number;
-  afterBatch?: (
-    session: unknown,
-    ctx: { mediaUrls: readonly string[] } & Record<string, unknown>,
-    state: Record<string, unknown>,
-  ) => Promise<void>;
-}
-
-import {
-  createKernel,
-  type Kernel,
-  PluginReconciler,
-  type ReconcilePluginEntry,
-} from "@openrin/plugin-kernel";
+import { createKernel, type Kernel, PluginReconciler } from "@openrin/plugin-kernel";
 import type {
   SsrEnhancerPredicateContext,
   SsrLiveFragmentDefinition,
   SsrNavItemInput,
-  SsrNavItemProvider,
   SsrPageBatchContributor,
   SsrPageBatchKind,
   SsrPageDefinition,
-  SsrPageLoadResult,
-  SsrPluginDefinition,
   SsrRegistryService,
   SsrSlotContext,
   SsrSlotName,
-  SsrSlotProvider,
 } from "@openrin/plugin-kernel/ssr";
 import type { ThemeSiteViewModel } from "@openrin/theme-sdk";
 import { BUNDLED_SSR_PLUGINS } from "../generated/ssr-plugins.ts";
+import type {
+  FastBatchContributor,
+  MatchedSsrPage,
+  OrderedNavItem,
+  OrderedSlotItem,
+  RegisteredSsrPluginEntry,
+} from "./ssr-kernel-types.ts";
 
-export interface RegisteredSsrPluginEntry extends ReconcilePluginEntry {
-  readonly load: () => SsrPluginDefinition | Promise<SsrPluginDefinition>;
-}
-
-interface OrderedSlotItem {
-  id: number;
-  order: number;
-  provider: SsrSlotProvider;
-}
-
-interface OrderedNavItem {
-  id: number;
-  order: number;
-  provider: SsrNavItemProvider;
-}
-
-export interface MatchedSsrPage {
-  readonly def: SsrPageDefinition<unknown>;
-  readonly loaded: SsrPageLoadResult<unknown>;
-}
+export type {
+  FastBatchContributor,
+  MatchedSsrPage,
+  RegisteredSsrPluginEntry,
+} from "./ssr-kernel-types.ts";
 
 export class SsrPluginHost {
   readonly kernel: Kernel;

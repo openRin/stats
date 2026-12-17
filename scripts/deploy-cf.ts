@@ -6,18 +6,31 @@ import {
   mergeRemoteBindingsIntoWranglerConfig,
   type RemoteWorkerBinding,
 } from "./cf-bindings.ts";
-import {
-  assertDistinctMirrorBucket,
-  buildMirrorWorkerRoutes,
-  ensureMirrorBootstrapIndex,
-  ensureMirrorZoneRules,
-  ensureR2Bucket,
-  ensureR2CustomDomain,
-  purgeZoneUrls,
-  resolveMirrorConfig,
-  resolveZoneForDomain,
-  uploadMirrorAssets,
-} from "./sync-r2-mirror.ts";
+
+async function ensureR2Bucket(opts: {
+  accountId: string;
+  apiToken: string;
+  bucketName: string;
+  root: string;
+}): Promise<{ ok: true; created: boolean } | { ok: false; skippedReason: string }> {
+  if (!opts.accountId || !opts.apiToken) {
+    return { ok: false, skippedReason: "missing CLOUDFLARE_ACCOUNT_ID or CLOUDFLARE_API_TOKEN" };
+  }
+  const res = await fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${opts.accountId}/r2/buckets`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${opts.apiToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ name: opts.bucketName }),
+    },
+  );
+  if (res.ok) return { ok: true, created: true };
+  if (res.status === 409) return { ok: true, created: false };
+  return { ok: false, skippedReason: `Cloudflare API HTTP ${res.status}` };
+}
 
 interface WranglerD1Entry {
   uuid?: string;
@@ -414,14 +427,7 @@ async function main() {
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
-  const { mirrorDomains, siteBucketName } = resolveMirrorConfig(
-    process.env,
-    workerName,
-    remoteBindings,
-  );
   const mediaBucketName = process.env.MEDIA_BUCKET_NAME?.trim() || "";
-  let zoneId = process.env.CLOUDFLARE_ZONE_ID?.trim() || "";
-  let zoneName = process.env.CLOUDFLARE_ZONE_NAME?.trim() || "";
 
   if (customDomains.length > 0) {
     distConfig.routes = customDomains.map((pattern) => ({ pattern, custom_domain: true }));
@@ -429,48 +435,6 @@ async function main() {
       ...(distConfig.vars ?? {}),
       SITE_ORIGIN: `https://${customDomains[0]}`,
     };
-  } else if (mirrorDomains.length > 0) {
-    if ((!zoneId || !zoneName) && apiToken) {
-      const resolvedZone = await resolveZoneForDomain({ domain: mirrorDomains[0]!, apiToken });
-      if (resolvedZone) {
-        zoneId ||= resolvedZone.zoneId;
-        zoneName ||= resolvedZone.zoneName;
-      }
-    }
-    if (siteBucketName) {
-      const bucketRes = await ensureR2Bucket({
-        accountId,
-        apiToken,
-        bucketName: siteBucketName,
-        root,
-      });
-      if (bucketRes.ok) {
-        console.log(
-          bucketRes.created
-            ? `Created R2 mirror bucket "${siteBucketName}".`
-            : `Using existing R2 mirror bucket "${siteBucketName}".`,
-        );
-      } else {
-        console.warn(
-          `Skipped auto-creating R2 mirror bucket "${siteBucketName}": ${bucketRes.skippedReason}`,
-        );
-      }
-    }
-    distConfig.routes = buildMirrorWorkerRoutes(mirrorDomains, zoneName || undefined);
-    distConfig.vars = {
-      ...(distConfig.vars ?? {}),
-      SITE_ORIGIN: `https://${mirrorDomains[0]}`,
-    };
-  }
-
-  if (siteBucketName) {
-    const existingBuckets = Array.isArray(distConfig.r2_buckets) ? distConfig.r2_buckets : [];
-    if (!existingBuckets.some((b) => b.binding === "SITE_BUCKET")) {
-      distConfig.r2_buckets = [
-        ...existingBuckets,
-        { binding: "SITE_BUCKET", bucket_name: siteBucketName },
-      ];
-    }
   }
 
   if (mediaBucketName) {
@@ -512,7 +476,6 @@ async function main() {
       );
     }
   }
-  assertDistinctMirrorBucket(distConfig.r2_buckets);
   writeFileSync(distWranglerPath, JSON.stringify(distConfig, null, 2), "utf8");
 
   if (dbId) {
@@ -565,103 +528,8 @@ async function main() {
     { CI: "true" },
   );
 
-  if (siteBucketName) {
-    try {
-      const uploadedCount = await uploadMirrorAssets({
-        clientDistDir: resolve(root, "apps/web/dist/client"),
-        bucketName: siteBucketName,
-        accountId,
-        apiToken,
-        root,
-      });
-      console.log(
-        `Synced ${uploadedCount} static asset(s) to R2 mirror bucket "${siteBucketName}".`,
-      );
-      const bootstrapped = await ensureMirrorBootstrapIndex({
-        accountId,
-        apiToken,
-        bucketName: siteBucketName,
-        root,
-      });
-      if (bootstrapped) {
-        console.log(`Seeded /admin/setup redirect index.html in "${siteBucketName}".`);
-      }
-    } catch (err) {
-      if (isWorkersCi && isD1PermissionError(err)) {
-        console.warn(
-          `Build token lacks R2 permission; skipped uploading assets to "${siteBucketName}".`,
-        );
-      } else {
-        throw err;
-      }
-    }
-  }
-
-  if (mirrorDomains.length > 0) {
-    const attachedMirrorDomains: string[] = [];
-    const failedMirrorDomains: string[] = [];
-    if (siteBucketName && zoneId) {
-      for (const domain of mirrorDomains) {
-        const domainRes = await ensureR2CustomDomain({
-          accountId,
-          apiToken,
-          bucketName: siteBucketName,
-          domain,
-          zoneId,
-          workerName,
-          root,
-        });
-        if (domainRes.ok) {
-          attachedMirrorDomains.push(domain);
-          console.log(
-            domainRes.created
-              ? `Attached R2 custom domain "${domain}" to "${siteBucketName}".`
-              : `R2 custom domain "${domain}" already attached to "${siteBucketName}".`,
-          );
-        } else {
-          failedMirrorDomains.push(`${domain}: ${domainRes.skippedReason}`);
-          console.warn(
-            `Failed attaching R2 custom domain "${domain}" to "${siteBucketName}": ${domainRes.skippedReason}`,
-          );
-        }
-      }
-    }
-    if (zoneId && apiToken) {
-      if (attachedMirrorDomains.length > 0) {
-        try {
-          await ensureMirrorZoneRules({ zoneId, apiToken, domains: attachedMirrorDomains });
-          console.log(
-            `Updated Cloudflare Zone Transform & Cache Rules for ${attachedMirrorDomains.join(", ")}.`,
-          );
-          await purgeZoneUrls({
-            zoneId,
-            apiToken,
-            urls: attachedMirrorDomains.flatMap((d) => [
-              `https://${d}/`,
-              `https://${d}/index.html`,
-            ]),
-          });
-        } catch (err) {
-          console.warn(
-            `Skipped updating Cloudflare Zone Transform & Cache Rules: ${err instanceof Error ? err.message : String(err)}`,
-          );
-        }
-      }
-      if (failedMirrorDomains.length > 0) {
-        throw new Error(
-          `R2 mirror custom domain attachment failed (${failedMirrorDomains.join("; ")}); skipped Zone Transform Rules to avoid breaking the live site.`,
-        );
-      }
-    } else {
-      console.warn(
-        `CLOUDFLARE_API_TOKEN is not set; skipped automatic Zone ID lookup and Cloudflare Transform/Cache Rules for ${mirrorDomains.join(", ")}. Set CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID and re-run \`bun run deploy\` to provision Clean URL Transform Rules and edge Cache Rule automatically.`,
-      );
-    }
-  }
-
   const deployedUrl =
     (customDomains[0] ? `https://${customDomains[0]}` : null) ??
-    (mirrorDomains[0] ? `https://${mirrorDomains[0]}` : null) ??
     extractDeployedUrl(deployOutput, workerName);
   if (deployedUrl) {
     console.log(`\nDeployed URL: ${deployedUrl}`);

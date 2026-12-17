@@ -45,14 +45,6 @@ const bindingRows = computed<BindingStatusRow[]>(() => {
       statusText: b?.r2 ? boundLabel(names?.r2) : t("adminDashboard.s3Fallback"),
     },
     {
-      id: "siteMirror",
-      label: t("adminDashboard.bindingSiteMirror"),
-      tone: b?.siteMirror ? "success" : "muted",
-      statusText: b?.siteMirror
-        ? boundLabel(names?.siteMirror)
-        : t("adminDashboard.siteMirrorFallback"),
-    },
-    {
       id: "queue",
       label: t("adminDashboard.bindingQueue"),
       tone: b?.queue ? "success" : "warning",

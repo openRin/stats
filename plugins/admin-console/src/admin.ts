@@ -2,7 +2,6 @@ import { defineAdminPlugin } from "@openrin/plugin-kernel/admin";
 import { LayoutDashboard, Settings } from "lucide-vue-next";
 import AdminSystemNotices from "./AdminSystemNotices.vue";
 import GeneralSettingsSection from "./GeneralSettingsSection.vue";
-import R2CacheSettingsSection from "./R2CacheSettingsSection.vue";
 
 export const adminConsoleAdminPlugin = defineAdminPlugin({
   id: "admin-console",
@@ -58,13 +57,6 @@ export const adminConsoleAdminPlugin = defineAdminPlugin({
         id: "general-settings",
         component: GeneralSettingsSection,
         order: 1,
-      }),
-    );
-    ctx.onDispose(
-      admin.addSlot("settings:sections", {
-        id: "r2-cache",
-        component: R2CacheSettingsSection,
-        order: 8,
       }),
     );
     ctx.onDispose(

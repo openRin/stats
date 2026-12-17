@@ -24,8 +24,7 @@
     "lint:fix": "biome check --write .",
     "test": "bun test plugins/ apps/web/src apps/admin/src scripts/",
     "db:migrate:local": "bun x wrangler d1 migrations apply DB --local --config wrangler.jsonc",
-    "deploy": "bun scripts/deploy-cf.ts",
-    "mirror:sync-assets": "bun scripts/sync-r2-mirror.ts"
+    "deploy": "bun scripts/deploy-cf.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",

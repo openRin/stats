@@ -19,7 +19,7 @@ export const BUNDLED_SERVER_PLUGINS: readonly BundledServerPluginEntry[] = [{
   id: "admin-console",
   defaultEnabled: true,
   locked: true,
-  manifest: {"id":"admin-console","name":"Admin Console","description":"Core admin dashboard, general settings, site mirror, and system notices","i18n":{"zh-CN":{"name":"管理控制台","description":"后台仪表盘、站点设置、镜像同步与系统通知"},"zh-TW":{"name":"管理控制台","description":"後台儀表板、站點設定、鏡像同步與系統通知"},"ja":{"name":"管理コンソール","description":"管理ダッシュボード、基本設定、サイトミラーとシステム通知"}},"version":"1.0.0","defaultEnabled":true,"slots":[],"community":false,"locked":true},
+  manifest: {"id":"admin-console","name":"Admin Console","description":"Core admin dashboard, general settings, and system notices","i18n":{"zh-CN":{"name":"管理控制台","description":"后台仪表盘、站点设置与系统通知"},"zh-TW":{"name":"管理控制台","description":"後台儀表板、站點設定與系統通知"},"ja":{"name":"管理コンソール","description":"管理ダッシュボード、基本設定とシステム通知"}},"version":"1.0.0","defaultEnabled":true,"slots":[],"community":false,"locked":true},
   load: () => import("../../../../plugins/admin-console/src/server.ts").then((m) => m.default as ServerPluginDefinition),
   loadConfigSchema: undefined,
   migrations: undefined,

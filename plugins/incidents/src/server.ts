@@ -1,6 +1,7 @@
 import type { ResourceRuntimeService } from "@openrin/edge-core/resources";
 import { defineServerPlugin } from "@openrin/plugin-kernel/server";
 import { parseInboundAlertEmail } from "./email-parser.ts";
+import { registerIncidentMcpTools } from "./mcp-tools.ts";
 import { INCIDENTS_MIGRATIONS } from "./migrations.ts";
 import { type IncidentRow, openIncident, resolveIncidentById } from "./repository.ts";
 import { createIncidentResourceSpec } from "./resource.ts";
@@ -222,87 +223,14 @@ export const incidentsServerPlugin = defineServerPlugin({
     });
 
     ctx.inject(["mcp"], (mcpCtx) => {
-      const mcp = mcpCtx.require("mcp");
-      mcpCtx.onDispose(
-        mcp.registerTool({
-          name: "list_incidents",
-          description: "List recent service incidents and their current status.",
-          inputSchema: { type: "object", properties: {} },
-          mutating: false,
-          async execute(_args, execCtx) {
-            const res = await execCtx.rawDb
-              .prepare("SELECT * FROM status_incidents ORDER BY started_at DESC, id DESC LIMIT 50")
-              .all();
-            return { data: { items: res.results ?? [] } };
-          },
-        }),
-      );
-      mcpCtx.onDispose(
-        mcp.registerTool({
-          name: "create_incident",
-          description: "Open a new incident manually.",
-          inputSchema: {
-            type: "object",
-            properties: {
-              title: { type: "string" },
-              severity: { type: "string", enum: ["critical", "major", "minor"] },
-              summary: { type: "string" },
-              monitorSlug: { type: "string" },
-            },
-            required: ["title"],
-          },
-          mutating: true,
-          anyPermissions: ["site:manage"],
-          async execute(args) {
-            const title = String(args.title ?? "").trim();
-            if (!title) return { data: { error: "Title is required" }, isError: true };
-            const severity = String(args.severity ?? "major");
-            const summary = String(args.summary ?? title);
-            const monitorSlug =
-              typeof args.monitorSlug === "string" && args.monitorSlug.trim()
-                ? args.monitorSlug.trim()
-                : null;
-            const opened = await openIncident(dbSvc.raw, {
-              title,
-              severity,
-              source: "mcp",
-              monitorSlug,
-              summary,
-              message: "Opened via MCP tool.",
-            });
-            await settingsSvc.bumpCacheEpoch();
-            await emitIncidentOpened(opened);
-            return { data: opened, mutated: true };
-          },
-        }),
-      );
-      mcpCtx.onDispose(
-        mcp.registerTool({
-          name: "resolve_incident",
-          description: "Resolve an active incident by ID.",
-          inputSchema: {
-            type: "object",
-            properties: {
-              id: { type: "integer" },
-              message: { type: "string" },
-            },
-            required: ["id"],
-          },
-          mutating: true,
-          anyPermissions: ["site:manage"],
-          async execute(args) {
-            const id = Number(args.id);
-            const msg = String(args.message ?? "Resolved via MCP tool.").trim();
-            const resolved = await resolveIncidentById(dbSvc.raw, id, msg);
-            if (!resolved) {
-              return { data: { error: `Active incident #${id} not found` }, isError: true };
-            }
-            await settingsSvc.bumpCacheEpoch();
-            await emitIncidentResolved(resolved);
-            return { data: resolved, mutated: true };
-          },
-        }),
-      );
+      registerIncidentMcpTools({
+        mcp: mcpCtx.require("mcp") as Parameters<typeof registerIncidentMcpTools>[0]["mcp"],
+        onDispose: (disposer) => mcpCtx.onDispose(disposer),
+        rawDb: dbSvc.raw,
+        settingsSvc,
+        emitIncidentOpened,
+        emitIncidentResolved,
+      });
     });
   },
 });
