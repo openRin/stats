@@ -467,7 +467,9 @@ describe("RIN_PLUGINS parser and sync", () => {
             id,
             kind: id === "theme-status" ? "theme" : "plugin",
             name: id,
-            ...(id === "theme-status" ? { entry: "./src/index.tsx" } : { server: "./src/server.ts" }),
+            ...(id === "theme-status"
+              ? { entry: "./src/index.tsx" }
+              : { server: "./src/server.ts" }),
             defaultEnabled: true,
           }),
         );
