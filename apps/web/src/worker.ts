@@ -1,5 +1,6 @@
 import type { RinEnv } from "@openrin/server";
 import { dispatchWorkerRoutes } from "./lib/router.ts";
+import { buildWorkerErrorResponse } from "./lib/worker-error.ts";
 import { ROUTES } from "./worker-routes.ts";
 
 async function ensurePrimaryD1Env(env: RinEnv): Promise<RinEnv> {
@@ -12,16 +13,20 @@ async function ensurePrimaryD1Env(env: RinEnv): Promise<RinEnv> {
 
 export default {
   async fetch(request: Request, env: RinEnv, ctx?: ExecutionContext): Promise<Response> {
-    const resolvedEnv = await ensurePrimaryD1Env(env);
     const url = new URL(request.url);
-
-    return dispatchWorkerRoutes(ROUTES, {
-      request,
-      url,
-      pathname: url.pathname,
-      env: resolvedEnv,
-      ctx,
-    });
+    try {
+      const resolvedEnv = await ensurePrimaryD1Env(env);
+      return await dispatchWorkerRoutes(ROUTES, {
+        request,
+        url,
+        pathname: url.pathname,
+        env: resolvedEnv,
+        ctx,
+      });
+    } catch (err) {
+      console.error("[worker.fetch] Unhandled error:", err);
+      return buildWorkerErrorResponse(url, err);
+    }
   },
 
   async scheduled(controller: ScheduledController, env: RinEnv, ctx: ExecutionContext) {
