@@ -90,7 +90,6 @@ export function isPublicReadPath(path: string): boolean {
       const s2 = nextSeg(path, p1);
       const p2 = _nextPos;
       switch (s2) {
-        case "entries": return true;
         case "health": return nextSeg(path, p2) === "";
         case "incidents": return nextSeg(path, p2) === "";
         case "monitors": return nextSeg(path, p2) === "";

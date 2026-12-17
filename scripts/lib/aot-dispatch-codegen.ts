@@ -295,7 +295,6 @@ export function generateApiDispatchSource(pluginEntries: readonly PluginCodegenE
   const root = createRouteNode();
   const pubRoot = createBoolNode();
   for (const r of ["/v1/health", "/v1/site"]) insertPublicRoute(pubRoot, r, false);
-  insertPublicRoute(pubRoot, "/v1/entries", true);
 
   const eventSubscribers: Record<string, string[]> = {};
   const cronPluginIds: string[] = [];
