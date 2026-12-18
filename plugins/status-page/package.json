@@ -7,11 +7,11 @@
     "check": "tsc --noEmit"
   },
   "dependencies": {
-    "@openrin/contracts": "1.0.1-alpha23",
-    "@openrin/core": "1.0.1-alpha23",
-    "@openrin/jsx": "1.0.1-alpha23",
-    "@openrin/plugin-kernel": "1.0.1-alpha23",
-    "@openrin/theme-sdk": "1.0.1-alpha23",
+    "@openrin/contracts": "1.0.1-alpha24",
+    "@openrin/core": "1.0.1-alpha24",
+    "@openrin/jsx": "1.0.1-alpha24",
+    "@openrin/plugin-kernel": "1.0.1-alpha24",
+    "@openrin/theme-sdk": "1.0.1-alpha24",
     "lucide": "^1.0.0"
   },
   "devDependencies": {
