@@ -144,10 +144,25 @@ async function setupStatsBatchEnv() {
 }
 
 describe("Stats batch action protection & queue offload", () => {
-  test("monitors probe-now offloads >10 ids to monitors:probe-batch and caps at 200", async () => {
+  test("monitors probe-now rejects >200 unique ids and offloads up to 200 to monitors:probe-batch", async () => {
     const { app, env, queued, accessToken } = await setupStatsBatchEnv();
-    const ids = Array.from({ length: 225 }, (_, i) => String(i + 1));
+    const overLimitIds = Array.from({ length: 201 }, (_, i) => String(i + 1));
+    const overRes = await app.request(
+      "/v1/admin/resources/monitors/targets/actions/probe-now",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ ids: overLimitIds }),
+      },
+      env,
+    );
+    expect(overRes.status).toBe(400);
+    expect(queued.length).toBe(0);
 
+    const ids = Array.from({ length: 200 }, (_, i) => String(i + 1));
     const res = await app.request(
       "/v1/admin/resources/monitors/targets/actions/probe-now",
       {

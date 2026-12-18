@@ -4,7 +4,7 @@ Edge Status & Alert Desk: Cloudflare Workers + D1, Workers-native micro-framewor
 
 ## Commands
 
-`bun run`: `dev` / `dev:status` (Worker), `dev:admin`, `build` / `build:status` (syncs plugins + admin + web), `plugins:sync` / `plugins:sync:status`, `check` (`turbo check && openrin check-i18n`), `lint`, `lint:fix`, `test`, `db:migrate:local`, `deploy`.
+`bun run`: `dev` / `dev:status` (Worker), `dev:admin`, `build` / `build:status` (syncs plugins + admin + web), `plugins:sync` / `plugins:sync:status`, `check` (`turbo check && openrin check-i18n`), `lint` (`biome check . && openrin check-styles`), `lint:fix`, `test`, `db:migrate:local`, `deploy`.
 
 ## Acyclic DAG (strictly downward `@openrin/*`)
 
@@ -33,7 +33,7 @@ When fixing `#N`:
 - **Files**: Target `<300` lines per non-test source file. No `.mjs` (`.ts`/`.js` only).
 - **Frameworks & UI**: Vue 3 (`<script setup lang="ts">`, typed `defineProps`/`defineEmits`) in admin plugins (`@openrin/admin-app` hosts the SPA); zero-Vue vanilla TS for client islands. Never add React. Use `@openrin/jsx` + `@openrin/ui/ssr` (SSR) and `@openrin/ui` `Rin*` (Vue) primitives (`RinSelect`/`RinCheckbox`/`RinFileUpload`, zero-CLS `toast`, `RinDialog`/`RinPopover`) instead of raw flex/grid `<div>`s or native inputs.
 - **Icons**: No hand-written `<svg>`. Use `lucide-vue-next` (`:size="N"`, not `width`/`height`) in Vue; `<Icon icon={...} />` (`@openrin/ui/ssr` + `lucide`) in SSR.
-- **Styling**: Pure `.less` (no Tailwind). Use host CSS vars (`var(--rin-*)`) directly — NEVER bare-`@import "@openrin/ui/styles/*.less"` in plugins/themes (enforced by `@openrin/cli` build guard).
+- **Styling**: Pure `.less` (no Tailwind). Use host CSS vars (`var(--rin-*)`) directly — NEVER bare-`@import "@openrin/ui/styles/*.less"` in plugins/themes (enforced by `@openrin/cli` build guard). Left accent borders and rounded left-border accents are disallowed by `openrin check-styles` (run in `bun run lint`); non-rounded timelines/citations may opt out via `/* allow-left-border: <reason> */`.
 - **I18N**: Plugin-owned translations live inside each plugin (`src/i18n/` or `src/admin/locales/`) and load lazily via `admin.addLocaleLoader(...)` (or plugin public translator) — never leak plugin strings into core packages.
 - **Caching & D1 Consistency**: Use typed `@openrin/server/cache-scope` helpers (`setCacheScope`, `resourceCacheScope`, `skipD1Bookmark`) — never hardcode raw `X-Rin-Cache-Scope` / `X-Rin-Skip-D1-Bookmark` headers.
 - **Types & Data**: `strict: true`, avoid `any`. Validate inputs with `@openrin/contracts` (`v`/`validateJson`); query D1 via `@openrin/db` helpers.
