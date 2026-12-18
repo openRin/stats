@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { measureBadgeTextWidth, renderStatusBadgeSvg } from "../badge.ts";
+import { measureBadgeTextWidth, renderStatusBadgeSvg } from "../lib/badge.ts";
 
 function parseNumericAttr(svg: string, attr: string): number {
   const match = svg.match(new RegExp(`${attr}="(\\d+)"`));

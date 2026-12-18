@@ -3,8 +3,8 @@
 import type { RinTheme, ThemeSiteViewModel } from "@openrin/theme-sdk";
 import { Column, Container, Icon, Row, Text } from "@openrin/ui/ssr";
 import { Activity, AlertTriangle, CheckCircle2 } from "lucide";
-import type { StatusOverviewData } from "../data.ts";
-import { getStatusLabels, type StatusPageLabels } from "../i18n.ts";
+import type { StatusOverviewData } from "../lib/data.ts";
+import { getStatusLabels, type StatusPageLabels } from "../lib/i18n.ts";
 import { renderIncidentSummaryCard, renderStatusBadge } from "./shared.tsx";
 
 function overallLabel(overall: StatusOverviewData["overall"], labels: StatusPageLabels): string {

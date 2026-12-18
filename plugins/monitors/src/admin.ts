@@ -1,5 +1,5 @@
 import { defineAdminPlugin } from "@openrin/plugin-kernel/admin";
-import MonitorOverviewWidget from "./MonitorOverviewWidget.vue";
+import MonitorOverviewWidget from "./admin/MonitorOverviewWidget.vue";
 
 export const monitorsAdminPlugin = defineAdminPlugin({
   id: "monitors",

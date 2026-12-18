@@ -1,11 +1,11 @@
 import type { ResourceRuntimeService } from "@openrin/edge-core/resources";
 import { defineServerPlugin } from "@openrin/plugin-kernel/server";
-import { parseInboundAlertEmail } from "./email-parser.ts";
-import { registerIncidentMcpTools } from "./mcp-tools.ts";
 import { INCIDENTS_MIGRATIONS } from "./migrations.ts";
-import { type IncidentRow, openIncident, resolveIncidentById } from "./repository.ts";
-import { createIncidentResourceSpec } from "./resource.ts";
-import { createPublicIncidentRoutes } from "./routes-public.ts";
+import { parseInboundAlertEmail } from "./server/email-parser.ts";
+import { registerIncidentMcpTools } from "./server/mcp-tools.ts";
+import { type IncidentRow, openIncident, resolveIncidentById } from "./server/repository.ts";
+import { createIncidentResourceSpec } from "./server/resource.ts";
+import { createPublicIncidentRoutes } from "./server/routes-public.ts";
 
 export { INCIDENTS_MIGRATIONS };
 

@@ -1,7 +1,7 @@
 /** @jsxImportSource @openrin/jsx */
 import { defineSsrPlugin, type SsrRegistryService } from "@openrin/plugin-kernel/ssr";
 import type { RinTheme, ThemeSiteViewModel } from "@openrin/theme-sdk";
-import { renderStatusBadgeSvg } from "./badge.ts";
+import { renderStatusBadgeSvg } from "./lib/badge.ts";
 import {
   fetchIncidentDetail,
   fetchIncidentsList,
@@ -10,9 +10,9 @@ import {
   type IncidentDetailData,
   type StatusIncidentItem,
   type StatusOverviewData,
-} from "./data.ts";
-import { getStatusLabels } from "./i18n.ts";
-import { renderLivePulseFragment } from "./live-pulse.ts";
+} from "./lib/data.ts";
+import { getStatusLabels } from "./lib/i18n.ts";
+import { renderLivePulseFragment } from "./lib/live-pulse.ts";
 import { renderIncidentDetailPage, renderIncidentsListPage } from "./views/IncidentsPages.tsx";
 import { renderStatusOverviewPage } from "./views/OverviewPage.tsx";
 

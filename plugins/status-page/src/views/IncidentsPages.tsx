@@ -3,8 +3,8 @@
 import type { RinTheme, ThemeSiteViewModel } from "@openrin/theme-sdk";
 import { Column, Container, Icon, Row, Text } from "@openrin/ui/ssr";
 import { ArrowLeft, Clock } from "lucide";
-import type { IncidentDetailData, StatusIncidentItem } from "../data.ts";
-import { getStatusLabels } from "../i18n.ts";
+import type { IncidentDetailData, StatusIncidentItem } from "../lib/data.ts";
+import { getStatusLabels } from "../lib/i18n.ts";
 import { renderIncidentSummaryCard, renderStatusBadge } from "./shared.tsx";
 
 export function renderIncidentDetailPage(opts: {

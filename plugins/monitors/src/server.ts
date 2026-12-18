@@ -1,10 +1,10 @@
 import type { ResourceRuntimeService } from "@openrin/edge-core/resources";
 import { defineServerPlugin } from "@openrin/plugin-kernel/server";
 import { MONITORS_MIGRATIONS } from "./migrations.ts";
-import { executeMonitorProbe, type MonitorRow, type ProbeOutcome } from "./probe.ts";
-import { listPublicMonitors } from "./repository.ts";
-import { createMonitorResourceSpec } from "./resource.ts";
-import { createPublicMonitorRoutes } from "./routes-public.ts";
+import { executeMonitorProbe, type MonitorRow, type ProbeOutcome } from "./server/probe.ts";
+import { listPublicMonitors } from "./server/repository.ts";
+import { createMonitorResourceSpec } from "./server/resource.ts";
+import { createPublicMonitorRoutes } from "./server/routes-public.ts";
 
 export { MONITORS_MIGRATIONS };
 

@@ -1,7 +1,7 @@
 /** @jsxImportSource @openrin/jsx */
 import { Badge, Row, Text } from "@openrin/ui/ssr";
-import type { StatusIncidentItem } from "../data.ts";
-import type { StatusPageLabels } from "../i18n.ts";
+import type { StatusIncidentItem } from "../lib/data.ts";
+import type { StatusPageLabels } from "../lib/i18n.ts";
 
 function statusTone(status: string): "success" | "warning" | "muted" {
   if (status === "operational" || status === "resolved") return "success";
