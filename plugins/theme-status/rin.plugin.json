@@ -3,7 +3,7 @@
   "id": "status",
   "kind": "theme",
   "name": "Edge Status",
-  "version": "1.0.1-alpha30",
+  "version": "1.0.2-dev",
   "author": "Rin",
   "description": "Clean operational status theme with minimal top bar, high-contrast status cards, and dark mode.",
   "i18n": {
