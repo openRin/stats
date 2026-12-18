@@ -1,6 +1,6 @@
 # Status 主题
 
-`theme-status`（插件 ID 为 `status`，显示名称 `Edge Status`，包名 `@openrin/plugin-theme-status`，目录 `plugins/theme-status`）是专为 OpenRin Stats 打造的极简运维状态页主题。它提供毛玻璃粘性顶栏、高对比度浅色/暗色双主题、零闪烁（Zero-FOUC）三态色彩切换、紧凑视图模式以及原生多语言切换栏。
+`theme-status`（插件 ID 为 `status`，显示名称 `Edge Status`，包名 `@openrin/plugin-theme-status`，目录 `plugins/theme-status`）是专为 OpenRin Stats 打造的极简运维状态页主题。它提供毛玻璃粘性顶栏、高对比度浅色/暗色双主题、零闪烁（Zero-FOUC）首屏暗色水合、紧凑视图模式以及与 `@openrin/web-host` `headerActions` 原生协同的多语言与暗色切换。
 
 ## 定位与架构
 
@@ -14,14 +14,14 @@ plugins/theme-status/
     ├── index.tsx         # 主题入口：defineTheme(...) 与 404 回退视图
     ├── meta.ts           # 主题元数据（themeStatusMeta）与后台可配置项 Schema
     ├── Layout.tsx        # 完整 HTML 文档外壳（StatusLayout）
-    ├── labels.ts         # 顶栏与页脚的 4 语言界面文案
-    ├── theme-script.ts   # 首屏防闪烁内联脚本与三态主题切换交互脚本
+    ├── labels.ts         # 顶栏导航与页脚的 4 语言界面文案
+    ├── theme-script.ts   # 首屏防闪烁内联脚本与跟随系统暗色模式监听脚本
     └── styles.less       # 设计 Token 映射、浅色/暗色变量与布局样式
 ```
 
 ### 主题 SDK 契约与非博客定位
 
-`theme-status` 严格遵循 OpenRin 主题分层约束——仅依赖 `@openrin/contracts`、`@openrin/i18n/routing`、`@openrin/jsx`、`@openrin/theme-sdk`、`@openrin/ui/ssr` 与 `lucide`，**绝不直接访问 D1 或 `cloudflare:workers`**。
+`theme-status` 严格遵循 OpenRin 主题分层约束——仅依赖 `@openrin/contracts`、`@openrin/i18n/routing`、`@openrin/jsx`、`@openrin/theme-sdk` 与 `@openrin/ui/ssr`，**绝不直接访问 D1 或 `cloudflare:workers`**。
 
 在 `src/index.tsx` 中通过 `defineTheme` 导出：
 
@@ -85,15 +85,15 @@ export const themeStatus = defineTheme({
    - 自动输出 `<link rel="canonical">`、Open Graph（`og:site_name`、`og:title`、`og:description`、`og:type`、`og:url`）以及多语言 `<link rel="alternate" hreflang="...">`。
    - 渲染 `render.headAssets`、同步内联脚本 `HEAD_THEME_SCRIPT` 与 `render.headExtra`。
 2. **粘性顶栏（`.status-topbar`）**：
-   - 左侧品牌区：`<Icon icon={Activity} size={18} />` + `site.siteName` + 可选 `brandTagline`。
-   - 右侧操作区：主导航（自动标记 `aria-current="page"`）、插件注入的 `headerActions` 插槽、多语言切换组（仅在 `site.localeLinks.length > 1` 时显示，名称取自 `LOCALE_LABELS`），以及三态色彩切换器（`auto` / `light` / `dark`）。
-3. **无障碍支持**：顶部包含仅屏幕阅读器可见的跳至正文链接（`.sr-only.status-skip-link` -> `#main`），主容器设置 `tabindex={-1}`，主题模式按钮带 `aria-label` 与动态 `aria-pressed`。
+   - 左侧品牌区：优先取 `site.siteAvatar || site.siteFavicon`，仅在站点配置了头像或图标时通过 `<RinImage class="status-brand-logo" />` 渲染品牌图标，未配置时仅显示 `site.siteName` 与可选 `brandTagline`。
+   - 右侧操作区：主导航（多语言 `aria-label`，自动标记 `aria-current="page"`），以及由 `@openrin/web-host` 统一注入的 `headerActions`（包含多语言切换与浅色/暗色切换按钮，包裹于 `.status-header-actions`）。
+3. **无障碍支持**：顶部包含仅屏幕阅读器可见的跳至正文链接（`.sr-only.status-skip-link` -> `#main`），主容器设置 `tabindex={-1}`，主导航具备本地化 `aria-label`。
 
-### 零闪烁三态色彩切换（`src/theme-script.ts`）
+### 零闪烁暗色模式水合（`src/theme-script.ts`）
 
 - 持久化键名：`localStorage["rin-theme-mode"]`，合法值为 `"auto"`、`"light"`、`"dark"`（缺省 `"auto"`）。
 - `HEAD_THEME_SCRIPT` 在 `<head>` 解析阶段同步执行，依据缓存偏好与 `window.matchMedia("(prefers-color-scheme: dark)")` 立即在 `<html>` 上设置 `data-color-preference`、`data-color-mode` 并切换 `.dark` 类，彻底消除首屏白屏闪烁。
-- `BODY_THEME_SCRIPT` 在 `<body>` 末尾绑定 `button[data-status-mode]` 点击事件，实时同步 `aria-pressed` 状态，并在 `auto` 模式下响应操作系统暗色模式切换事件。
+- `BODY_THEME_SCRIPT` 仅在用户未手动固定浅色/暗色（即偏好为 `"auto"` 或未设置）时监听操作系统暗色模式切换事件，避免与 `headerActions` 的手动切换按钮冲突。
 
 ### CSS 变量体系（`src/styles.less`）
 

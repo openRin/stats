@@ -27,6 +27,7 @@ export interface StatusPageLabels {
   readonly incidentHistory: string;
   readonly noIncidents: string;
   readonly sourcePrefix: string;
+  readonly sourceMap: Record<string, string>;
   readonly statusMap: Record<string, string>;
 }
 
@@ -59,6 +60,12 @@ const LABELS: Record<SupportedLocale, StatusPageLabels> = {
     incidentHistory: "Incident History",
     noIncidents: "No incidents recorded.",
     sourcePrefix: "Source",
+    sourceMap: {
+      manual: "Manual",
+      monitor: "Monitor",
+      email: "Email",
+      mcp: "MCP",
+    },
     statusMap: {
       operational: "Operational",
       degraded: "Degraded",
@@ -101,6 +108,12 @@ const LABELS: Record<SupportedLocale, StatusPageLabels> = {
     incidentHistory: "故障历史记录",
     noIncidents: "暂无故障记录。",
     sourcePrefix: "来源",
+    sourceMap: {
+      manual: "手动创建",
+      monitor: "自动拨测",
+      email: "告警邮件",
+      mcp: "MCP 工具",
+    },
     statusMap: {
       operational: "运行正常",
       degraded: "性能降级",
@@ -143,6 +156,12 @@ const LABELS: Record<SupportedLocale, StatusPageLabels> = {
     incidentHistory: "故障歷史紀錄",
     noIncidents: "暫無故障紀錄。",
     sourcePrefix: "來源",
+    sourceMap: {
+      manual: "手動建立",
+      monitor: "自動撥測",
+      email: "告警郵件",
+      mcp: "MCP 工具",
+    },
     statusMap: {
       operational: "運作正常",
       degraded: "效能降級",
@@ -185,6 +204,12 @@ const LABELS: Record<SupportedLocale, StatusPageLabels> = {
     incidentHistory: "インシデント履歴",
     noIncidents: "インシデントの記録はありません。",
     sourcePrefix: "発生元",
+    sourceMap: {
+      manual: "手動",
+      monitor: "監視アラート",
+      email: "メール",
+      mcp: "MCP",
+    },
     statusMap: {
       operational: "正常稼働",
       degraded: "低下",

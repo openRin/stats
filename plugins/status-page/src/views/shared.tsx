@@ -1,4 +1,6 @@
 /** @jsxImportSource @openrin/jsx */
+import { buildLocalizedPath } from "@openrin/i18n/routing";
+import type { ThemeSiteViewModel } from "@openrin/theme-sdk";
 import { Badge, Row, Text } from "@openrin/ui/ssr";
 import type { StatusIncidentItem } from "../lib/data.ts";
 import type { StatusPageLabels } from "../lib/i18n.ts";
@@ -34,11 +36,16 @@ export function renderStatusBadge(status: string, labels: StatusPageLabels) {
   );
 }
 
-export function renderIncidentSummaryCard(inc: StatusIncidentItem, labels: StatusPageLabels) {
+export function renderIncidentSummaryCard(
+  inc: StatusIncidentItem,
+  labels: StatusPageLabels,
+  site: Pick<ThemeSiteViewModel, "locale" | "defaultLocale">,
+) {
+  const detailHref = buildLocalizedPath(`/incidents/${inc.id}`, site.locale, site.defaultLocale);
   return (
     <article key={inc.id} class="status-incident-card">
       <Row gap={2} align="center" justify="between" wrap>
-        <a class="status-incident-link" href={`/incidents/${inc.id}`}>
+        <a class="status-incident-link" href={detailHref}>
           {inc.title}
         </a>
         <Row gap={2} align="center">

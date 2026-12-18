@@ -30,6 +30,7 @@ export function createMonitorResourceSpec(opts: {
   return {
     id: "targets",
     label: "Monitors",
+    i18n: { en: "Monitors", "zh-CN": "监控目标", "zh-TW": "監控目標", ja: "監視ターゲット" },
     icon: "activity",
     navOrder: 10,
     permission: "site:manage",
@@ -93,7 +94,7 @@ export function createMonitorResourceSpec(opts: {
         sortable: true,
         i18n: { en: "Name", "zh-CN": "名称", "zh-TW": "名稱", ja: "名前" },
         role: "title",
-      } as never,
+      },
       {
         key: "status",
         label: "Status",
@@ -112,14 +113,14 @@ export function createMonitorResourceSpec(opts: {
           down: { en: "Down", "zh-CN": "中断", "zh-TW": "中斷", ja: "停止" },
           unknown: { en: "Unknown", "zh-CN": "未知", "zh-TW": "未知", ja: "不明" },
         },
-      } as never,
+      },
       {
         key: "enabled",
         label: "Enabled",
         type: "boolean",
         i18n: { en: "Enabled", "zh-CN": "启用", "zh-TW": "啟用", ja: "有効" },
         role: "badge",
-      } as never,
+      },
       {
         key: "url",
         label: "URL",
@@ -127,14 +128,14 @@ export function createMonitorResourceSpec(opts: {
         searchable: true,
         i18n: { en: "URL", "zh-CN": "目标地址", "zh-TW": "目標網址", ja: "URL" },
         role: "subtitle",
-      } as never,
+      },
       {
         key: "group_name",
         label: "Group",
         sortable: true,
         i18n: { en: "Group", "zh-CN": "分组", "zh-TW": "分組", ja: "グループ" },
         role: "meta",
-      } as never,
+      },
       {
         key: "last_latency_ms",
         label: "Latency",
@@ -142,14 +143,14 @@ export function createMonitorResourceSpec(opts: {
         i18n: { en: "Latency", "zh-CN": "延迟", "zh-TW": "延遲", ja: "レイテンシ" },
         role: "meta",
         suffix: " ms",
-      } as never,
+      },
       {
         key: "last_checked_at",
         label: "Checked At",
         type: "date",
         i18n: { en: "Last Check", "zh-CN": "最近探测", "zh-TW": "最近探測", ja: "最終確認" },
         role: "meta",
-      } as never,
+      },
     ],
     filters: [
       {
@@ -178,15 +179,16 @@ export function createMonitorResourceSpec(opts: {
             i18n: { en: "Unknown", "zh-CN": "未知", "zh-TW": "未知", ja: "不明" },
           },
         ],
-      } as never,
+      },
     ],
     form: {
-      fields: MONITOR_FORM_FIELDS as never,
+      fields: MONITOR_FORM_FIELDS,
     },
     actions: [
       {
         id: "probe-now",
         label: "Probe Now",
+        i18n: { en: "Probe Now", "zh-CN": "立即探测", "zh-TW": "立即探測", ja: "今すぐ確認" },
         scope: "both",
         async handler({ ids }) {
           let updated = 0;

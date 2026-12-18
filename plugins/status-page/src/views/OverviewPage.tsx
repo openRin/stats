@@ -73,7 +73,7 @@ export function renderStatusOverviewPage(opts: {
               <Text as="h2" size="md" weight="semibold">
                 {labels.activeIncidents}
               </Text>
-              {data.activeIncidents.map((inc) => renderIncidentSummaryCard(inc, labels))}
+              {data.activeIncidents.map((inc) => renderIncidentSummaryCard(inc, labels, s))}
             </Column>
           ) : null}
 
@@ -147,7 +147,7 @@ export function renderStatusOverviewPage(opts: {
               <Text as="h2" size="md" weight="semibold">
                 {labels.recentResolvedIncidents}
               </Text>
-              {data.recentIncidents.map((inc) => renderIncidentSummaryCard(inc, labels))}
+              {data.recentIncidents.map((inc) => renderIncidentSummaryCard(inc, labels, s))}
             </Column>
           ) : null}
         </div>

@@ -13,27 +13,14 @@ export const HEAD_THEME_SCRIPT = `(() => {
 export const BODY_THEME_SCRIPT = `(() => {
   const root = document.documentElement;
   const media = window.matchMedia("(prefers-color-scheme: dark)");
-  const applyMode = (pref) => {
-    const valid = pref === "light" || pref === "dark" || pref === "auto" ? pref : "auto";
-    const dark = valid === "dark" || (valid === "auto" && media.matches);
-    root.dataset.colorPreference = valid;
+  media.addEventListener("change", () => {
+    let saved = null;
+    try { saved = localStorage.getItem("rin-theme-mode"); } catch {}
+    const pref = saved || root.dataset.colorPreference || "auto";
+    if (pref !== "auto") return;
+    const dark = media.matches;
+    root.dataset.colorPreference = "auto";
     root.dataset.colorMode = dark ? "dark" : "light";
     root.classList.toggle("dark", dark);
-    document.querySelectorAll("button[data-status-mode]").forEach((btn) => {
-      btn.setAttribute("aria-pressed", String(btn.dataset.statusMode === valid));
-    });
-  };
-  let saved = "auto";
-  try { saved = localStorage.getItem("rin-theme-mode") || "auto"; } catch {}
-  applyMode(saved);
-  document.querySelectorAll("button[data-status-mode]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const mode = btn.dataset.statusMode || "auto";
-      applyMode(mode);
-      try { localStorage.setItem("rin-theme-mode", mode); } catch {}
-    });
-  });
-  media.addEventListener("change", () => {
-    if (root.dataset.colorPreference === "auto") applyMode("auto");
   });
 })();`;

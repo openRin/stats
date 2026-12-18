@@ -1,4 +1,6 @@
-export const MONITOR_FORM_FIELDS = [
+import type { PluginConfigSchema } from "@openrin/plugin-kernel/schema";
+
+export const MONITOR_FORM_FIELDS: PluginConfigSchema = [
   {
     key: "name",
     label: "Name",
@@ -47,7 +49,7 @@ export const MONITOR_FORM_FIELDS = [
       "zh-TW": { label: "分組名稱" },
       ja: { label: "グループ" },
     },
-  } as never,
+  },
   {
     key: "method",
     label: "HTTP Method",
@@ -64,7 +66,7 @@ export const MONITOR_FORM_FIELDS = [
       { label: "GET", value: "GET" },
       { label: "HEAD", value: "HEAD" },
     ],
-  } as never,
+  },
   {
     key: "expected_status",
     label: "Expected HTTP Status",
@@ -77,7 +79,7 @@ export const MONITOR_FORM_FIELDS = [
       "zh-TW": { label: "預期狀態碼" },
       ja: { label: "期待 HTTP ステータス" },
     },
-  } as never,
+  },
   {
     key: "timeout_ms",
     label: "Timeout (ms)",
@@ -90,7 +92,7 @@ export const MONITOR_FORM_FIELDS = [
       "zh-TW": { label: "逾時時間（毫秒）" },
       ja: { label: "タイムアウト (ms)" },
     },
-  } as never,
+  },
   {
     key: "interval_sec",
     label: "Interval (sec)",
@@ -103,5 +105,5 @@ export const MONITOR_FORM_FIELDS = [
       "zh-TW": { label: "探測間隔（秒）" },
       ja: { label: "監視間隔（秒）" },
     },
-  } as never,
+  },
 ];

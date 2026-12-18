@@ -1,11 +1,65 @@
 import { defineAdminPlugin } from "@openrin/plugin-kernel/admin";
 import MonitorOverviewWidget from "./admin/MonitorOverviewWidget.vue";
 
+const ADMIN_MONITOR_MESSAGES: Readonly<Record<string, Record<string, unknown>>> = {
+  en: {
+    adminMonitors: {
+      title: "Service Monitors",
+      manage: "Manage",
+      loading: "Loading monitor status…",
+      empty: "No monitors configured yet.",
+      operational: "Operational",
+      degraded: "Degraded",
+      down: "Down",
+      avgLatency: "Avg Latency",
+    },
+  },
+  "zh-CN": {
+    adminMonitors: {
+      title: "服务监控概览",
+      manage: "管理监控",
+      loading: "正在加载监控状态…",
+      empty: "暂未配置监控目标。",
+      operational: "运行正常",
+      degraded: "性能降级",
+      down: "服务中断",
+      avgLatency: "平均延迟",
+    },
+  },
+  "zh-TW": {
+    adminMonitors: {
+      title: "服務監控概覽",
+      manage: "管理監控",
+      loading: "正在載入監控狀態…",
+      empty: "尚未設定監控目標。",
+      operational: "運作正常",
+      degraded: "效能降級",
+      down: "服務中斷",
+      avgLatency: "平均延遲",
+    },
+  },
+  ja: {
+    adminMonitors: {
+      title: "サービス監視",
+      manage: "管理",
+      loading: "監視ステータスを読み込み中…",
+      empty: "監視ターゲットがまだありません。",
+      operational: "正常稼働",
+      degraded: "低下",
+      down: "停止中",
+      avgLatency: "平均レイテンシ",
+    },
+  },
+};
+
 export const monitorsAdminPlugin = defineAdminPlugin({
   id: "monitors",
   inject: { required: ["admin"] },
   apply(ctx) {
     const admin = ctx.require("admin");
+    for (const [locale, messages] of Object.entries(ADMIN_MONITOR_MESSAGES)) {
+      ctx.onDispose(admin.addMessages(locale, messages));
+    }
     ctx.onDispose(
       admin.addSlot("dashboard:widgets", {
         id: "monitors-overview",

@@ -1,9 +1,7 @@
-import { LOCALE_LABELS } from "@openrin/contracts";
 import { buildLocalizedPath } from "@openrin/i18n/routing";
 import { InlineScript, type SsrNode } from "@openrin/jsx";
 import type { ThemeLayoutProps } from "@openrin/theme-sdk";
-import { Icon } from "@openrin/ui/ssr";
-import { Activity, Monitor, Moon, Sun } from "lucide";
+import { RinImage } from "@openrin/ui/ssr";
 import { STATUS_THEME_LABELS } from "./labels.ts";
 import { BODY_THEME_SCRIPT, HEAD_THEME_SCRIPT } from "./theme-script.ts";
 
@@ -28,6 +26,7 @@ export function StatusLayout({
   const pageTitle = title ? `${title} - ${site.siteName}` : site.siteName;
   const pageDesc = description || site.siteDescription;
   const faviconHref = site.siteFavicon?.trim() || "";
+  const brandLogoHref = site.siteAvatar?.trim() || faviconHref;
   const canonicalUrl = `${render.origin}${render.pathname}`;
   const tagline = String(site.themeSettings.brandTagline ?? "").trim();
   const compactMode = Boolean(site.themeSettings.compactMode);
@@ -75,9 +74,15 @@ export function StatusLayout({
         <header class="status-topbar">
           <div class="status-topbar-inner">
             <a href={homeHref} class="status-brand">
-              <span class="status-brand-mark" aria-hidden="true">
-                <Icon icon={Activity} size={18} />
-              </span>
+              {brandLogoHref ? (
+                <RinImage
+                  src={brandLogoHref}
+                  alt={site.siteName}
+                  size="xs"
+                  loading="eager"
+                  class="status-brand-logo"
+                />
+              ) : null}
               <span class="status-brand-text">
                 <span class="status-brand-name">{site.siteName}</span>
                 {tagline ? <span class="status-brand-tagline">{tagline}</span> : null}
@@ -86,7 +91,7 @@ export function StatusLayout({
 
             <div class="status-topbar-right">
               {site.navItems.length > 0 ? (
-                <nav class="status-nav" aria-label="Primary">
+                <nav class="status-nav" aria-label={labels.primaryNavLabel}>
                   {site.navItems.map((item) => (
                     <a
                       href={item.href}
@@ -99,54 +104,7 @@ export function StatusLayout({
                 </nav>
               ) : null}
 
-              {headerActions}
-
-              {site.localeLinks.length > 1 ? (
-                <nav class="status-locale-group" aria-label="Language">
-                  {site.localeLinks.map((link) => (
-                    <a
-                      href={link.href}
-                      class={
-                        link.locale === site.locale
-                          ? "status-locale-btn is-active"
-                          : "status-locale-btn"
-                      }
-                    >
-                      {LOCALE_LABELS[link.locale] ?? link.locale}
-                    </a>
-                  ))}
-                </nav>
-              ) : null}
-
-              <div class="status-mode-switch">
-                <button
-                  type="button"
-                  class="status-mode-btn"
-                  data-status-mode="auto"
-                  title={labels.autoMode}
-                  aria-label={labels.autoMode}
-                >
-                  <Icon icon={Monitor} size={14} />
-                </button>
-                <button
-                  type="button"
-                  class="status-mode-btn"
-                  data-status-mode="light"
-                  title={labels.lightMode}
-                  aria-label={labels.lightMode}
-                >
-                  <Icon icon={Sun} size={14} />
-                </button>
-                <button
-                  type="button"
-                  class="status-mode-btn"
-                  data-status-mode="dark"
-                  title={labels.darkMode}
-                  aria-label={labels.darkMode}
-                >
-                  <Icon icon={Moon} size={14} />
-                </button>
-              </div>
+              {headerActions ? <div class="status-header-actions">{headerActions}</div> : null}
             </div>
           </div>
         </header>

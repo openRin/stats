@@ -1,5 +1,6 @@
 /** @jsxImportSource @openrin/jsx */
 
+import { buildLocalizedPath } from "@openrin/i18n/routing";
 import type { RinTheme, ThemeSiteViewModel } from "@openrin/theme-sdk";
 import { Column, Container, Icon, Row, Text } from "@openrin/ui/ssr";
 import { ArrowLeft, Clock } from "lucide";
@@ -18,6 +19,8 @@ export function renderIncidentDetailPage(opts: {
   const labels = getStatusLabels(s.locale);
   const Layout = theme.Layout;
   const { incident, updates } = detail;
+  const incidentsHref = buildLocalizedPath("/incidents", s.locale, s.defaultLocale);
+  const localizedSource = labels.sourceMap[incident.source] ?? incident.source;
 
   return (
     <Layout
@@ -28,7 +31,7 @@ export function renderIncidentDetailPage(opts: {
     >
       <Container>
         <div class="status-shell">
-          <a class="status-back-link" href="/incidents">
+          <a class="status-back-link" href={incidentsHref}>
             <Icon icon={ArrowLeft} size={14} />
             <span>{labels.allIncidents}</span>
           </a>
@@ -37,7 +40,7 @@ export function renderIncidentDetailPage(opts: {
               {renderStatusBadge(incident.severity, labels)}
               {renderStatusBadge(incident.status, labels)}
               <Text size="xs" tone="muted">
-                {labels.sourcePrefix}: {incident.source}
+                {labels.sourcePrefix}: {localizedSource}
               </Text>
             </Row>
             <Text as="h1" size="xl" weight="bold">
@@ -89,7 +92,7 @@ export function renderIncidentsListPage(opts: {
             {labels.incidentHistory}
           </Text>
           {list.length > 0 ? (
-            <Column gap={3}>{list.map((inc) => renderIncidentSummaryCard(inc, labels))}</Column>
+            <Column gap={3}>{list.map((inc) => renderIncidentSummaryCard(inc, labels, s))}</Column>
           ) : (
             <Text tone="muted">{labels.noIncidents}</Text>
           )}

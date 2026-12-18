@@ -1,22 +1,36 @@
+import type { SupportedLocale } from "@openrin/contracts";
 import type { RinD1Database } from "@openrin/contracts/lite";
 import { isMissingTableError } from "@openrin/core";
 import { getStatusLabels } from "./i18n.ts";
+
+function detectPulseLocale(url: string, acceptLanguage: string | null): SupportedLocale {
+  const urlPath = (url || "").toLowerCase();
+  if (urlPath === "/zh-cn" || urlPath.startsWith("/zh-cn/")) return "zh-CN";
+  if (urlPath === "/zh-tw" || urlPath.startsWith("/zh-tw/")) return "zh-TW";
+  if (urlPath === "/ja" || urlPath.startsWith("/ja/")) return "ja";
+  if (urlPath === "/en" || urlPath.startsWith("/en/")) return "en";
+
+  const al = (acceptLanguage || "").toLowerCase();
+  if (al) {
+    for (const part of al.split(",")) {
+      const tag = part.split(";", 1)[0]?.trim() ?? "";
+      if (tag.startsWith("zh-tw") || tag.startsWith("zh-hk") || tag.includes("hant")) {
+        return "zh-TW";
+      }
+      if (tag.startsWith("zh")) return "zh-CN";
+      if (tag.startsWith("ja")) return "ja";
+      if (tag.startsWith("en")) return "en";
+    }
+  }
+  return "en";
+}
 
 export async function renderLivePulseFragment(opts: {
   db?: RinD1Database;
   req: Request;
   url: string;
 }): Promise<string> {
-  const urlPath = (opts.url || "").toLowerCase();
-  const detectedLocale = urlPath.startsWith("/zh-cn")
-    ? "zh-CN"
-    : urlPath.startsWith("/zh-tw")
-      ? "zh-TW"
-      : urlPath.startsWith("/ja")
-        ? "ja"
-        : opts.req.headers.get("accept-language")?.toLowerCase().includes("zh")
-          ? "zh-CN"
-          : "en";
+  const detectedLocale = detectPulseLocale(opts.url, opts.req.headers.get("accept-language"));
   const labels = getStatusLabels(detectedLocale);
 
   if (!opts.db) {

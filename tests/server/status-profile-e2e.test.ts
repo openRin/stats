@@ -34,8 +34,10 @@ import {
   type RinEnv,
 } from "@openrin/server";
 import { hashPassword } from "@openrin/server/crypto";
+import { createPublicMetaApp } from "@openrin/server/meta";
 import { handleEmail, handleQueue, handleScheduled } from "@openrin/server/runtime";
 import { buildThemeNavItems } from "@openrin/theme-sdk";
+import { DECLARED_BINDINGS } from "../../.rin/generated/server-plugins.ts";
 import incidentsPlugin, { INCIDENTS_MIGRATIONS } from "../../plugins/incidents/src/server.ts";
 import monitorsPlugin, { MONITORS_MIGRATIONS } from "../../plugins/monitors/src/server.ts";
 import statusPageSsrPlugin from "../../plugins/status-page/src/ssr.tsx";
@@ -185,12 +187,25 @@ describe("Profile 2 (status): Edge Status & Alert Desk E2E", () => {
       } as unknown as Queue,
     };
 
-    const app = createApiApp({ plugins: STATUS_SERVER_PLUGINS });
+    const app = createApiApp({
+      plugins: STATUS_SERVER_PLUGINS,
+      declaredBindings: DECLARED_BINDINGS,
+    });
+    const metaApp = createPublicMetaApp();
     const host = getHostForApp(app)!;
 
-    // 1. Verify blog /v1/entries is genuinely absent (404)
+    // 1. Verify blog /v1/entries is genuinely absent (404) & /v1/health exposes only db + queue
     const entriesRes = await app.request("/v1/entries", {}, env);
     expect(entriesRes.status).toBe(404);
+
+    const healthRes = await app.request("/v1/health", {}, env);
+    expect(healthRes.status).toBe(200);
+    const healthBody = (await healthRes.json()) as {
+      ok: boolean;
+      declaredBindings?: string[];
+    };
+    expect(healthBody.ok).toBe(true);
+    expect(healthBody.declaredBindings).toEqual(["db", "queue"]);
 
     // 2. Login as admin & check declarative resource manifest
     const loginRes = await app.request(
@@ -221,11 +236,78 @@ describe("Profile 2 (status): Edge Status & Alert Desk E2E", () => {
     const manRes = await app.request("/v1/admin/resources/manifest", { headers: authHeaders }, env);
     expect(manRes.status).toBe(200);
     const { resources } = (await manRes.json()) as {
-      resources: Array<{ pluginId: string; id: string }>;
+      resources: Array<{
+        pluginId: string;
+        id: string;
+        i18n?: Record<string, string>;
+        columns?: Array<{ key: string; valueLabels?: Record<string, Record<string, string>> }>;
+        actions?: Array<{
+          id: string;
+          i18n?: Record<string, string>;
+          confirmI18n?: Record<string, string>;
+        }>;
+      }>;
     };
     const resKeys = resources.map((r) => `${r.pluginId}/${r.id}`);
     expect(resKeys).toContain("monitors/targets");
     expect(resKeys).toContain("incidents/events");
+
+    const monitorResSpec = resources.find((r) => r.pluginId === "monitors" && r.id === "targets")!;
+    expect(monitorResSpec.i18n).toEqual({
+      en: "Monitors",
+      "zh-CN": "监控目标",
+      "zh-TW": "監控目標",
+      ja: "監視ターゲット",
+    });
+    const probeAction = monitorResSpec.actions?.find((a) => a.id === "probe-now");
+    expect(probeAction?.i18n).toEqual({
+      en: "Probe Now",
+      "zh-CN": "立即探测",
+      "zh-TW": "立即探測",
+      ja: "今すぐ確認",
+    });
+
+    const incidentResSpec = resources.find((r) => r.pluginId === "incidents" && r.id === "events")!;
+    expect(incidentResSpec.i18n).toEqual({
+      en: "Incidents",
+      "zh-CN": "故障事件",
+      "zh-TW": "故障事件",
+      ja: "インシデント",
+    });
+    const sourceCol = incidentResSpec.columns?.find((c) => c.key === "source");
+    expect(sourceCol?.valueLabels?.email?.["zh-CN"]).toBe("告警邮件");
+    expect(sourceCol?.valueLabels?.monitor?.ja).toBe("監視アラート");
+    const ackAction = incidentResSpec.actions?.find((a) => a.id === "acknowledge");
+    expect(ackAction?.i18n?.["zh-CN"]).toBe("确认故障");
+    const resolveAction = incidentResSpec.actions?.find((a) => a.id === "resolve");
+    expect(resolveAction?.i18n?.["zh-CN"]).toBe("标记恢复");
+    expect(resolveAction?.confirmI18n?.["zh-CN"]).toContain("已恢复");
+    expect(resolveAction?.confirmI18n?.ja).toContain("解決済み");
+
+    // 2b. D1-only site asset upload (no R2 binding) + GET /blob/_site/...
+    const tinyPng = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "base64",
+    );
+    const uploadForm = new FormData();
+    uploadForm.append("file", new File([tinyPng], "logo.png", { type: "image/png" }));
+    const uploadRes = await app.request(
+      "/v1/admin/assets/upload",
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${accessToken}` },
+        body: uploadForm,
+      },
+      env,
+    );
+    expect(uploadRes.status).toBe(200);
+    const { url: uploadedAssetUrl } = (await uploadRes.json()) as { url: string };
+    expect(uploadedAssetUrl).toMatch(/^\/blob\/_site\/[a-f0-9]+\.png$/);
+
+    const blobRes = await metaApp.request(uploadedAssetUrl, {}, env);
+    expect(blobRes.status).toBe(200);
+    expect(blobRes.headers.get("content-type")).toBe("image/png");
+    expect(Buffer.from(await blobRes.arrayBuffer())).toEqual(tinyPng);
 
     // 3. Create monitor (without slug -> auto-slug, enabled: true) + PATCH advanced field + notification channel
     const createMonRes = await app.request(
@@ -525,7 +607,32 @@ describe("Profile 2 (status): Edge Status & Alert Desk E2E", () => {
       expect(homeHtml).toContain("/badge/core-api.svg");
       expect(homeHtml).toContain('data-cf-live="status:pulse"');
       expect(homeHtml).toContain("theme-status");
+      expect(homeHtml).not.toContain("status-locale-group");
+      expect(homeHtml).not.toContain("status-mode-switch");
+      expect(homeHtml).not.toContain("status-brand-mark");
+      expect(homeHtml).not.toContain("status-brand-logo");
 
+      const withFaviconHtml = await renderHtmlDocument(
+        homeDef.render({
+          data: homeLoaded!.data,
+          theme: themeStatus as unknown as Record<string, unknown>,
+          site: { ...siteVm, siteFavicon: uploadedAssetUrl } as unknown as Record<string, unknown>,
+          render: {
+            origin: "https://status.test",
+            pathname: "/",
+            headAssets: null,
+            bodyEndAssets: null,
+          },
+          slots: {},
+          renderIsland: (() => null) as never,
+          url: new URL("https://status.test/"),
+        }) as never,
+      );
+      expect(withFaviconHtml).toContain("status-brand-logo");
+      expect(withFaviconHtml).toContain(uploadedAssetUrl);
+      expect(withFaviconHtml).not.toContain("status-brand-mark");
+
+      const emailIncidentId = incAfterEmail.items[0]!.id;
       const zhHomeHtml = await renderHtmlDocument(
         homeDef.render({
           data: homeLoaded!.data,
@@ -543,6 +650,40 @@ describe("Profile 2 (status): Edge Status & Alert Desk E2E", () => {
         }) as never,
       );
       expect(zhHomeHtml).toContain("存在服务中断故障");
+      expect(zhHomeHtml).toContain(`href="/zh-cn/incidents/${emailIncidentId}"`);
+      expect(zhHomeHtml).toContain('aria-label="主导航"');
+      expect(zhHomeHtml).not.toContain("status-locale-group");
+      expect(zhHomeHtml).not.toContain("status-mode-switch");
+
+      const incidentsDef = ssrPages.get("status-page:incidents")!;
+      const detailLoaded = await incidentsDef.load(
+        {
+          path: `/incidents/${emailIncidentId}`,
+          url: new URL(`https://status.test/zh-cn/incidents/${emailIncidentId}`),
+          db: db as never,
+          site: {},
+          preloadedSite: {},
+        },
+        { id: String(emailIncidentId) },
+      );
+      const zhDetailHtml = await renderHtmlDocument(
+        incidentsDef.render({
+          data: detailLoaded!.data,
+          theme: themeStatus as unknown as Record<string, unknown>,
+          site: { ...siteVm, locale: "zh-CN" as const } as unknown as Record<string, unknown>,
+          render: {
+            origin: "https://status.test",
+            pathname: `/zh-cn/incidents/${emailIncidentId}`,
+            headAssets: null,
+            bodyEndAssets: null,
+          },
+          slots: {},
+          renderIsland: (() => null) as never,
+          url: new URL(`https://status.test/zh-cn/incidents/${emailIncidentId}`),
+        }) as never,
+      );
+      expect(zhDetailHtml).toContain('href="/zh-cn/incidents"');
+      expect(zhDetailHtml).toContain("来源: 告警邮件");
 
       const badgeDef = ssrPages.get("status-page:badge")!;
       const badgeLoaded = await badgeDef.load(
@@ -567,6 +708,36 @@ describe("Profile 2 (status): Edge Status & Alert Desk E2E", () => {
       });
       expect(pulseHtml).toContain("1/1 operational");
       expect(pulseHtml).toContain("1 active incident(s)");
+
+      const pulseEnPrefixHtml = await ssrLive.get("status:pulse")!.render({
+        req: new Request("https://status.test/_live/batch", {
+          headers: { "accept-language": "zh-CN,zh;q=0.9" },
+        }),
+        url: "/en",
+        params: {},
+        db: db as never,
+      });
+      expect(pulseEnPrefixHtml).toContain("1/1 operational");
+
+      const pulseTwHtml = await ssrLive.get("status:pulse")!.render({
+        req: new Request("https://status.test/_live/batch", {
+          headers: { "accept-language": "zh-TW,zh;q=0.9" },
+        }),
+        url: "/",
+        params: {},
+        db: db as never,
+      });
+      expect(pulseTwHtml).toContain("1/1 項正常");
+
+      const pulseJaHtml = await ssrLive.get("status:pulse")!.render({
+        req: new Request("https://status.test/_live/batch", {
+          headers: { "accept-language": "ja,en;q=0.8" },
+        }),
+        url: "/",
+        params: {},
+        db: db as never,
+      });
+      expect(pulseJaHtml).toContain("1/1 稼働中");
 
       // 8. MCP tools/list & tools/call expose monitors & incidents tools
       const mcpListRes = await app.request(

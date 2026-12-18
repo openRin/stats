@@ -19,7 +19,7 @@ import {
   type IncidentRow,
   resolveIncidentById,
 } from "./repository.ts";
-import { INCIDENT_FORM_FIELDS } from "./resource-schema.ts";
+import { INCIDENT_COLUMNS, INCIDENT_FILTERS, INCIDENT_FORM_FIELDS } from "./resource-schema.ts";
 
 export function createIncidentResourceSpec(opts: {
   rawDb: RinD1Database;
@@ -31,6 +31,7 @@ export function createIncidentResourceSpec(opts: {
   return {
     id: "events",
     label: "Incidents",
+    i18n: { en: "Incidents", "zh-CN": "故障事件", "zh-TW": "故障事件", ja: "インシデント" },
     icon: "alert-triangle",
     navOrder: 20,
     permission: "site:manage",
@@ -104,137 +105,21 @@ export function createIncidentResourceSpec(opts: {
         return ok;
       },
     },
-    columns: [
-      {
-        key: "title",
-        label: "Title",
-        searchable: true,
-        sortable: true,
-        i18n: { en: "Title", "zh-CN": "标题", "zh-TW": "標題", ja: "タイトル" },
-        role: "title",
-      } as never,
-      {
-        key: "severity",
-        label: "Severity",
-        type: "badge",
-        badgeTones: { critical: "danger", major: "warning", minor: "muted" },
-        i18n: { en: "Severity", "zh-CN": "严重程度", "zh-TW": "嚴重程度", ja: "重要度" },
-        role: "badge",
-        badgeLabels: {
-          critical: { en: "Critical", "zh-CN": "严重", "zh-TW": "嚴重", ja: "緊急" },
-          major: { en: "Major", "zh-CN": "重要", "zh-TW": "重要", ja: "重要" },
-          minor: { en: "Minor", "zh-CN": "轻微", "zh-TW": "輕微", ja: "軽微" },
-        },
-      } as never,
-      {
-        key: "status",
-        label: "Status",
-        type: "badge",
-        badgeTones: {
-          investigating: "danger",
-          identified: "warning",
-          monitoring: "accent",
-          resolved: "success",
-        },
-        i18n: { en: "Status", "zh-CN": "状态", "zh-TW": "狀態", ja: "状態" },
-        role: "badge",
-        badgeLabels: {
-          investigating: {
-            en: "Investigating",
-            "zh-CN": "排查中",
-            "zh-TW": "排查中",
-            ja: "調査中",
-          },
-          identified: { en: "Identified", "zh-CN": "已定位", "zh-TW": "已定位", ja: "特定済み" },
-          monitoring: { en: "Monitoring", "zh-CN": "观察中", "zh-TW": "觀察中", ja: "監視中" },
-          resolved: { en: "Resolved", "zh-CN": "已恢复", "zh-TW": "已恢復", ja: "解決済み" },
-        },
-      } as never,
-      {
-        key: "summary",
-        label: "Summary",
-        searchable: true,
-        i18n: { en: "Summary", "zh-CN": "摘要", "zh-TW": "摘要", ja: "概要" },
-        role: "subtitle",
-      } as never,
-      {
-        key: "source",
-        label: "Source",
-        i18n: { en: "Source", "zh-CN": "来源", "zh-TW": "來源", ja: "発生元" },
-        role: "meta",
-      } as never,
-      {
-        key: "monitor_slug",
-        label: "Monitor",
-        i18n: { en: "Monitor", "zh-CN": "关联监控", "zh-TW": "關聯監控", ja: "対象監視" },
-        role: "meta",
-      } as never,
-      {
-        key: "started_at",
-        label: "Started",
-        type: "date",
-        i18n: { en: "Started", "zh-CN": "开始时间", "zh-TW": "開始時間", ja: "発生日時" },
-        role: "meta",
-      } as never,
-    ],
-    filters: [
-      {
-        key: "status",
-        label: "Status",
-        i18n: { en: "Status", "zh-CN": "状态", "zh-TW": "狀態", ja: "状態" },
-        options: [
-          {
-            label: "Investigating",
-            value: "investigating",
-            i18n: { en: "Investigating", "zh-CN": "排查中", "zh-TW": "排查中", ja: "調査中" },
-          },
-          {
-            label: "Identified",
-            value: "identified",
-            i18n: { en: "Identified", "zh-CN": "已定位", "zh-TW": "已定位", ja: "特定済み" },
-          },
-          {
-            label: "Monitoring",
-            value: "monitoring",
-            i18n: { en: "Monitoring", "zh-CN": "观察中", "zh-TW": "觀察中", ja: "監視中" },
-          },
-          {
-            label: "Resolved",
-            value: "resolved",
-            i18n: { en: "Resolved", "zh-CN": "已恢复", "zh-TW": "已恢復", ja: "解決済み" },
-          },
-        ],
-      } as never,
-      {
-        key: "severity",
-        label: "Severity",
-        i18n: { en: "Severity", "zh-CN": "严重程度", "zh-TW": "嚴重程度", ja: "重要度" },
-        options: [
-          {
-            label: "Critical",
-            value: "critical",
-            i18n: { en: "Critical", "zh-CN": "严重", "zh-TW": "嚴重", ja: "緊急" },
-          },
-          {
-            label: "Major",
-            value: "major",
-            i18n: { en: "Major", "zh-CN": "重要", "zh-TW": "重要", ja: "重要" },
-          },
-          {
-            label: "Minor",
-            value: "minor",
-            i18n: { en: "Minor", "zh-CN": "轻微", "zh-TW": "輕微", ja: "軽微" },
-          },
-        ],
-      } as never,
-    ],
+    columns: INCIDENT_COLUMNS,
+    filters: INCIDENT_FILTERS,
     form: {
-      fields: INCIDENT_FORM_FIELDS as never,
+      fields: INCIDENT_FORM_FIELDS,
     },
     actions: [
       {
         id: "acknowledge",
         label: "Acknowledge",
+        i18n: {
+          en: "Acknowledge",
+          "zh-CN": "确认故障",
+          "zh-TW": "確認故障",
+          ja: "確認済みにする",
+        },
         scope: "both",
         async handler({ ids, db }) {
           if (ids.length === 0) return { updated: 0 };
@@ -252,8 +137,20 @@ export function createIncidentResourceSpec(opts: {
       {
         id: "resolve",
         label: "Resolve",
+        i18n: {
+          en: "Resolve",
+          "zh-CN": "标记恢复",
+          "zh-TW": "標記恢復",
+          ja: "解決済みにする",
+        },
         scope: "both",
         confirm: "Mark the selected incident(s) as resolved?",
+        confirmI18n: {
+          en: "Mark the selected incident(s) as resolved?",
+          "zh-CN": "确认将选中的故障事件标记为已恢复吗？",
+          "zh-TW": "確認將選取的故障事件標記為已恢復嗎？",
+          ja: "選択したインシデントを解決済みにしますか？",
+        },
         async handler({ ids }) {
           let updated = 0;
           for (const rawId of ids) {

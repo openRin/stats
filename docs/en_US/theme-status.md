@@ -1,6 +1,6 @@
 # Status Theme
 
-`theme-status` (plugin ID `status`, display name `Edge Status`, package `@openrin/plugin-theme-status`, directory `plugins/theme-status`) is the default operational status theme for OpenRin Stats. It provides a translucent sticky top bar, high-contrast light and dark palettes, a zero-FOUC 3-way color mode toggle, compact layout mode, and native multi-locale navigation.
+`theme-status` (plugin ID `status`, display name `Edge Status`, package `@openrin/plugin-theme-status`, directory `plugins/theme-status`) is the default operational status theme for OpenRin Stats. It provides a translucent sticky top bar, high-contrast light and dark palettes, zero-FOUC dark-mode hydration, compact layout mode, and seamless integration with `@openrin/web-host`'s `headerActions` for language and color mode switching.
 
 ## Purpose & Architecture
 
@@ -14,14 +14,14 @@ plugins/theme-status/
     ├── index.tsx         # Theme entrypoint: defineTheme(...) & 404 fallback page
     ├── meta.ts           # Theme metadata (themeStatusMeta) & settingsSchema
     ├── Layout.tsx        # Complete HTML document shell (StatusLayout)
-    ├── labels.ts         # 4-locale UI labels for top bar, mode switcher & footer
-    ├── theme-script.ts   # Zero-FOUC head script & interactive body mode switcher
+    ├── labels.ts         # 4-locale UI labels for skip link, primary nav & footer
+    ├── theme-script.ts   # Zero-FOUC head hydration & OS prefers-color-scheme listener
     └── styles.less       # Design token mappings, light/dark palettes & layout rules
 ```
 
 ### Theme SDK Contract & Non-Blog Design
 
-`theme-status` adheres strictly to the OpenRin theme boundary—importing only `@openrin/contracts`, `@openrin/i18n/routing`, `@openrin/jsx`, `@openrin/theme-sdk`, `@openrin/ui/ssr`, and `lucide` (never D1 or `cloudflare:workers`).
+`theme-status` adheres strictly to the OpenRin theme boundary—importing only `@openrin/contracts`, `@openrin/i18n/routing`, `@openrin/jsx`, `@openrin/theme-sdk`, and `@openrin/ui/ssr` (never D1 or `cloudflare:workers`).
 
 Exported via `defineTheme` in `src/index.tsx`:
 
@@ -85,15 +85,15 @@ Defined in `src/meta.ts` and automatically rendered as a settings form by `@open
    - Emits `<link rel="canonical">`, Open Graph tags (`og:site_name`, `og:title`, `og:description`, `og:type`, `og:url`), and `<link rel="alternate" hreflang="...">` for every enabled locale.
    - Injects `render.headAssets`, inline `HEAD_THEME_SCRIPT`, and `render.headExtra`.
 2. **Sticky top bar (`.status-topbar`)**:
-   - Brand lockup: `<Icon icon={Activity} size={18} />`, `site.siteName`, and optional `brandTagline`.
-   - Right cluster: primary nav links (with `aria-current="page"`), plugin `headerActions` slot, locale switcher (shown when `site.localeLinks.length > 1`, labeled via `LOCALE_LABELS`), and the 3-way color mode switcher (`auto` / `light` / `dark`).
-3. **Accessibility**: includes a visually hidden skip link (`.sr-only.status-skip-link` → `#main`), `tabindex={-1}` on `<main>`, and `aria-label` + dynamic `aria-pressed` states on mode buttons.
+   - Brand lockup: resolves `site.siteAvatar || site.siteFavicon` and renders `<RinImage class="status-brand-logo" />` only when configured (omitting any icon when unset), alongside `site.siteName` and optional `brandTagline`.
+   - Right cluster: primary nav links (with localized `aria-label` and `aria-current="page"`) and `@openrin/web-host`'s `headerActions` slot (locale dropdown and light/dark toggle) wrapped in `.status-header-actions`.
+3. **Accessibility**: includes a visually hidden skip link (`.sr-only.status-skip-link` → `#main`), `tabindex={-1}` on `<main>`, and a localized `aria-label` on the primary navigation landmark.
 
-### Zero-FOUC 3-Way Color Mode (`src/theme-script.ts`)
+### Zero-FOUC Color Mode Hydration (`src/theme-script.ts`)
 
 - Persists preference in `localStorage` under `"rin-theme-mode"` (`"auto"` | `"light"` | `"dark"`, default `"auto"`).
 - `HEAD_THEME_SCRIPT` executes synchronously inside `<head>` before first paint, resolving `prefers-color-scheme: dark` and applying `data-color-preference`, `data-color-mode`, and `.dark` on `document.documentElement`.
-- `BODY_THEME_SCRIPT` binds click handlers on `button[data-status-mode]`, updates `aria-pressed`, and listens for OS theme changes while in `"auto"` mode.
+- `BODY_THEME_SCRIPT` listens for OS `prefers-color-scheme` changes only when the preference is unset or `"auto"`, never overriding manual toggles from `headerActions`.
 
 ### CSS Custom Properties (`src/styles.less`)
 
