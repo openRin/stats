@@ -23,7 +23,7 @@ When you run `openrin sync` or `openrin build`, `@openrin/cli` inspects `rin.con
 - `admin-entry.ts` / `admin-plugins.ts`: calls `mountAdminApp(...)` from `@openrin/admin-app` to mount the dynamic Vue 3 Admin SPA and plugin UI slots.
 - `server-plugins.ts` / `ssr-plugins.ts` / `main.less`: statically bundles plugin entrypoints and stylesheets for Cloudflare Workers `no_bundle: true` ESModule deployment.
 
-Because no blog plugins are included, blog endpoints such as `/v1/entries` are genuinely absent at runtime (`404`).
+Because no blog plugins are included, blog endpoints such as `/api/v1/entries` are genuinely absent at runtime (`404`).
 
 ## `rin.config.ts` Composition
 
@@ -58,10 +58,10 @@ All 11 bundled plugins and their responsibilities:
 | `admin-console` | `@openrin/plugin-admin-console` | Platform plugin | Yes | Admin shell, dashboard, general settings, and system notices |
 | `auth` | `@openrin/plugin-auth` | Platform plugin | Yes | Authentication, JWT/API tokens, RBAC permissions, and first-run setup |
 | `renderer-jsx` | `@openrin/plugin-renderer-jsx` | Platform plugin | Yes | Sync Micro-JSX SSR renderer and page pipeline |
-| `modules` | `@openrin/plugin-modules` | Platform plugin | Yes | Runtime module enable/disable management (`/v1/admin/modules`) |
-| `themes` | `@openrin/plugin-themes` | Platform plugin | No | Theme switcher and appearance configuration (`/v1/admin/theme`) |
+| `modules` | `@openrin/plugin-modules` | Platform plugin | Yes | Runtime module enable/disable management (`/api/v1/admin/modules`) |
+| `themes` | `@openrin/plugin-themes` | Platform plugin | No | Theme switcher and appearance configuration (`/api/v1/admin/theme`) |
 | `notifications` | `@openrin/plugin-notifications` | Platform plugin | No | Unified notification center: HMAC-SHA256 signed webhooks, alert emails via Queue, and delivery audit logs |
-| `mcp` | `@openrin/plugin-mcp` | Platform plugin | No | JSON-RPC `/mcp` endpoint exposing tools registered by active plugins |
+| `mcp` | `@openrin/plugin-mcp` | Platform plugin | No | JSON-RPC `/api/mcp` endpoint exposing tools registered by active plugins |
 | `monitors` | `plugins/monitors` | Domain plugin | Yes | HTTP availability targets, Cron + Queue probing, status transition events, and dashboard widget |
 | `incidents` | `plugins/incidents` | Domain plugin | No | Automated incident lifecycle from monitor events & inbound alert emails, timeline updates, and admin actions |
 | `status-page` | `plugins/status-page` | Domain plugin | Yes | Public SSR status overview (`/`), incident history/details, live pulse fragment, and dynamic SVG badges |
@@ -83,7 +83,7 @@ flowchart LR
     IncEmail --> Inc
     Inc -->|"incident.opened / incident.resolved"| Notif
     D1 --> SSR["status-page SSR + /_live/ status:pulse + /badge/*.svg"]
-    D1 --> API["REST API (/v1/monitors, /v1/incidents) & MCP (/mcp)"]
+    D1 --> API["REST API (/api/v1/monitors, /api/v1/incidents) & MCP (/api/mcp)"]
 ```
 
 1. **Scheduled probing via Queue**: Cloudflare Cron triggers `monitors:schedule`, enqueueing one `monitors:probe` job per enabled target onto `TASK_QUEUE`. With `max_batch_size: 1`, each probe runs in its own Worker invocation and fresh 10ms CPU budget (`waitUntil` is never used in production code).
@@ -120,7 +120,7 @@ Workspace scripts defined in root `package.json`:
 | `bun run db:migrate:local` | `wrangler d1 migrations apply DB --local` | Apply `@openrin/db` core migrations to the local D1 database |
 | `bun run deploy` | `openrin deploy` | Build, provision/migrate D1 & Queue, and deploy the Worker |
 
-> **Full-stack E2E verification**: `tests/server/status-profile-e2e.test.ts` runs against an in-memory `bun:sqlite` D1 mock to verify zero-blog isolation (`/v1/entries` returns `404`), declarative resource CRUD, Cron → Queue → incident auto-open/auto-resolve, HMAC-SHA256 webhook delivery, inbound email ingestion, SSR + `status:pulse` + SVG badge rendering, MCP tool discovery/execution, and silent isolation after disabling `notifications`.
+> **Full-stack E2E verification**: `tests/server/status-profile-e2e.test.ts` runs against an in-memory `bun:sqlite` D1 mock to verify zero-blog isolation (`/api/v1/entries` returns `404`), declarative resource CRUD, Cron → Queue → incident auto-open/auto-resolve, HMAC-SHA256 webhook delivery, inbound email ingestion, SSR + `status:pulse` + SVG badge rendering, MCP tool discovery/execution, and silent isolation after disabling `notifications`.
 
 ## Cloudflare Workers Deployment
 
@@ -169,7 +169,7 @@ Workspace scripts defined in root `package.json`:
 | `QUEUE_NAME` | `rin-stats-tasks` | Cloudflare Queue name |
 | `D1_LOCATION` | `apac` (CLI default) | Location hint when creating a new D1 database |
 | `WORKER_CRONS` | `*/5 * * * *` | Cron trigger schedule for monitor probing |
-| `WORKER_CUSTOM_DOMAINS` | *(empty)* | Comma-separated custom domains attached to the Worker |
+| `WORKER_CUSTOM_DOMAINS` | *(empty)* | Comma-separated custom domains attached to the Worker (e.g. `status.example.com`) |
 | `RIN_PLUGINS` | *(empty)* | Extra community plugins or themes bundled at build time |
 
 After deployment, the workflow executes smoke checks against `/api/v1/health`, `/api/v1/setup/status`, `/api/v1/monitors`, `/api/v1/incidents`, and `/admin/`.

@@ -23,7 +23,7 @@ flowchart TB
 - `admin-entry.ts` / `admin-plugins.ts`：调用 `@openrin/admin-app` 的 `mountAdminApp(...)`，挂载管理后台 Vue 3 SPA 与插件扩展位。
 - `server-plugins.ts` / `ssr-plugins.ts` / `main.less`：静态打包插件入口与样式表，满足 Cloudflare Workers `no_bundle: true` 与 ESModule 部署规范。
 
-由于未引入任何博客插件，`/v1/entries` 等博客路由在运行时天然不存在（返回 `404`），仅加载与服务监控和状态页相关的能力。
+由于未引入任何博客插件，`/api/v1/entries` 等博客路由在运行时天然不存在（返回 `404`），仅加载与服务监控和状态页相关的能力。
 
 ## `rin.config.ts` 插件编排
 
@@ -58,10 +58,10 @@ export default defineRinAppConfig({
 | `admin-console` | `@openrin/plugin-admin-console` | 平台插件 | 是 | 管理后台外壳、仪表盘、常规设置与系统通知 |
 | `auth` | `@openrin/plugin-auth` | 平台插件 | 是 | 认证会话、JWT/Token、RBAC 角色权限与初始化引导 |
 | `renderer-jsx` | `@openrin/plugin-renderer-jsx` | 平台插件 | 是 | Sync Micro-JSX SSR 渲染器与页面管线 |
-| `modules` | `@openrin/plugin-modules` | 平台插件 | 是 | 运行时模块启停管理（`/v1/admin/modules`） |
-| `themes` | `@openrin/plugin-themes` | 平台插件 | 否 | 主题切换与主题配置表单（`/v1/admin/theme`） |
+| `modules` | `@openrin/plugin-modules` | 平台插件 | 是 | 运行时模块启停管理（`/api/v1/admin/modules`） |
+| `themes` | `@openrin/plugin-themes` | 平台插件 | 否 | 主题切换与主题配置表单（`/api/v1/admin/theme`） |
 | `notifications` | `@openrin/plugin-notifications` | 平台插件 | 否 | 统一通知中心：Webhook（HMAC-SHA256 签名）与邮件告警渠道、队列投递与审计日志 |
-| `mcp` | `@openrin/plugin-mcp` | 平台插件 | 否 | JSON-RPC `/mcp` 端点，统一暴露各插件注册的 MCP 工具 |
+| `mcp` | `@openrin/plugin-mcp` | 平台插件 | 否 | JSON-RPC `/api/mcp` 端点，统一暴露各插件注册的 MCP 工具 |
 | `monitors` | `plugins/monitors` | 业务插件 | 是 | HTTP 拨测目标管理、Cron + Queue 定时探测、状态变更事件与仪表盘概览组件 |
 | `incidents` | `plugins/incidents` | 业务插件 | 否 | 故障事件自动开启/恢复、入站告警邮件解析、时间线记录与后台处置动作 |
 | `status-page` | `plugins/status-page` | 业务插件 | 是 | 公开状态看板（`/`）、故障历史与详情页、实时心跳片段与动态 SVG 徽章 |
@@ -83,7 +83,7 @@ flowchart LR
     IncEmail --> Inc
     Inc -->|"incident.opened / incident.resolved"| Notif
     D1 --> SSR["status-page SSR + /_live/ status:pulse + /badge/*.svg"]
-    D1 --> API["REST API (/v1/monitors, /v1/incidents) & MCP (/mcp)"]
+    D1 --> API["REST API (/api/v1/monitors, /api/v1/incidents) & MCP (/api/mcp)"]
 ```
 
 1. **边缘巡检与队列解耦**：Cloudflare Cron 触发 `monitors:schedule`，为每个启用的监控目标向 `TASK_QUEUE` 投递一条 `monitors:probe` 消息。队列配置 `max_batch_size: 1`，每条探测消息在独立的 Worker 调用与 10ms CPU 预算内执行（生产代码严禁 `waitUntil`）。
@@ -120,7 +120,7 @@ bun run dev
 | `bun run db:migrate:local` | `wrangler d1 migrations apply DB --local` | 向本地 D1 应用 `@openrin/db` 核心内核迁移 |
 | `bun run deploy` | `openrin deploy` | 构建、自动初始化/迁移 D1 与 Queue 并部署 Worker |
 
-> **端到端测试验证**：`tests/server/status-profile-e2e.test.ts` 使用内存 `bun:sqlite` 模拟 D1，在单条用例中完整验证了：零博客路由（`/v1/entries` 返回 `404`）、声明式资源 CRUD、Cron → Queue → 故障自动开启与恢复、HMAC-SHA256 Webhook 签名投递、入站告警邮件解析、`status-page` SSR 与 SVG 徽章渲染、MCP 工具调用，以及动态关闭 `notifications` 模块后的静默隔离。
+> **端到端测试验证**：`tests/server/status-profile-e2e.test.ts` 使用内存 `bun:sqlite` 模拟 D1，在单条用例中完整验证了：零博客路由（`/api/v1/entries` 返回 `404`）、声明式资源 CRUD、Cron → Queue → 故障自动开启与恢复、HMAC-SHA256 Webhook 签名投递、入站告警邮件解析、`status-page` SSR 与 SVG 徽章渲染、MCP 工具调用，以及动态关闭 `notifications` 模块后的静默隔离。
 
 ## Cloudflare Workers 部署
 
@@ -169,7 +169,7 @@ bun run dev
 | `QUEUE_NAME` | `rin-stats-tasks` | Cloudflare Queue 名称 |
 | `D1_LOCATION` | `apac`（CLI 默认） | 新建 D1 数据库的区域提示 |
 | `WORKER_CRONS` | `*/5 * * * *` | 巡检 Cron 表达式 |
-| `WORKER_CUSTOM_DOMAINS` | 空 | 逗号分隔的自定义域名列表 |
+| `WORKER_CUSTOM_DOMAINS` | 空 | 逗号分隔的自定义域名列表（例如 `status.example.com`） |
 | `RIN_PLUGINS` | 空 | 构建期额外注入的社区插件或主题列表 |
 
 部署完成后，工作流会自动对 `/api/v1/health`、`/api/v1/setup/status`、`/api/v1/monitors`、`/api/v1/incidents` 与 `/admin/` 执行冒烟检查。

@@ -1,3 +1,4 @@
+import { chunkArray } from "@openrin/db";
 import type { ResourceRuntimeService } from "@openrin/edge-core/resources";
 import { defineServerPlugin } from "@openrin/plugin-kernel/server";
 import { MONITORS_MIGRATIONS } from "./migrations.ts";
@@ -63,11 +64,14 @@ export const monitorsServerPlugin = defineServerPlugin({
       }
     };
 
-    const probeByIdOrSlug = async (idOrSlug: string | number): Promise<ProbeOutcome | null> => {
+    const probeByIdOrSlug = async (
+      idOrSlug: string | number,
+      targetDb = dbSvc.raw,
+    ): Promise<ProbeOutcome | null> => {
       const key = String(idOrSlug).trim();
       if (!key) return null;
       const isNumeric = /^\d+$/.test(key);
-      const row = await dbSvc.raw
+      const row = await targetDb
         .prepare(
           isNumeric
             ? "SELECT * FROM status_monitors WHERE id = ? LIMIT 1"
@@ -76,10 +80,29 @@ export const monitorsServerPlugin = defineServerPlugin({
         .bind(isNumeric ? Number(key) : key)
         .first<MonitorRow>();
       if (!row) return null;
-      const outcome = await executeMonitorProbe(dbSvc.raw, row);
+      const outcome = await executeMonitorProbe(targetDb, row);
       await settingsSvc.bumpCacheEpoch();
       await emitStatusChange(outcome, row.url);
       return outcome;
+    };
+
+    const enqueueProbeBatch = async (ids: readonly string[]): Promise<boolean> => {
+      const queue = ctx.service("queue");
+      if (!queue) return false;
+      try {
+        for (const chunk of chunkArray(ids, 10)) {
+          await queue.enqueue({}, undefined, {
+            type: "monitors:probe-batch",
+            data: { ids: chunk },
+          });
+        }
+        return true;
+      } catch (err) {
+        if (err instanceof Error && err.message === "queue.notConfigured") {
+          return false;
+        }
+        throw err;
+      }
     };
 
     ctx.provide("monitors", { probeMonitor: probeByIdOrSlug });
@@ -135,6 +158,18 @@ export const monitorsServerPlugin = defineServerPlugin({
           await emitStatusChange(outcome, row.url);
         }),
       );
+      qCtx.onDispose(
+        queue.register("monitors:probe-batch", async (data, taskCtx) => {
+          const rawIds = Array.isArray(data.ids) ? data.ids : [];
+          const ids = [...new Set(rawIds.map((id) => String(id).trim()).filter(Boolean))].slice(
+            0,
+            10,
+          );
+          for (const id of ids) {
+            await probeByIdOrSlug(id, taskCtx.db);
+          }
+        }),
+      );
     });
 
     ctx.inject(["resources"], (resCtx) => {
@@ -146,6 +181,7 @@ export const monitorsServerPlugin = defineServerPlugin({
             rawDb: dbSvc.raw,
             settingsSvc,
             probeByIdOrSlug,
+            enqueueProbeBatch,
           }),
         ),
       );

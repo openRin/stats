@@ -25,6 +25,7 @@ export function createMonitorResourceSpec(opts: {
   rawDb: RinD1Database;
   settingsSvc: SettingsService;
   probeByIdOrSlug: (idOrSlug: string | number) => Promise<ProbeOutcome | null>;
+  enqueueProbeBatch?: (ids: readonly string[]) => Promise<boolean>;
 }): AdminResourceSpec {
   const edgeDb = new EdgeD1Driver(opts.rawDb as never);
   return {
@@ -191,8 +192,22 @@ export function createMonitorResourceSpec(opts: {
         i18n: { en: "Probe Now", "zh-CN": "立即探测", "zh-TW": "立即探測", ja: "今すぐ確認" },
         scope: "both",
         async handler({ ids }) {
+          const uniqueIds = [...new Set(ids.map((id) => String(id).trim()).filter(Boolean))].slice(
+            0,
+            200,
+          );
+          if (uniqueIds.length === 0) return { updated: 0 };
+          if (uniqueIds.length > 10 && opts.enqueueProbeBatch) {
+            const queued = await opts.enqueueProbeBatch(uniqueIds);
+            if (queued) {
+              return {
+                updated: 0,
+                message: `Queued ${uniqueIds.length} monitor probe(s) for background execution.`,
+              };
+            }
+          }
           let updated = 0;
-          for (const id of ids) {
+          for (const id of uniqueIds) {
             const res = await opts.probeByIdOrSlug(id);
             if (res) updated += 1;
           }

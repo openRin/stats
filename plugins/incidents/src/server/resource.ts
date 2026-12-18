@@ -26,6 +26,7 @@ export function createIncidentResourceSpec(opts: {
   settingsSvc: SettingsService;
   emitIncidentOpened: (incident: IncidentRow) => Promise<void>;
   emitIncidentResolved: (incident: IncidentRow) => Promise<void>;
+  enqueueResolveBatch?: (ids: readonly string[]) => Promise<boolean>;
 }): AdminResourceSpec {
   const edgeDb = new EdgeD1Driver(opts.rawDb as never);
   return {
@@ -122,16 +123,21 @@ export function createIncidentResourceSpec(opts: {
         },
         scope: "both",
         async handler({ ids, db }) {
-          if (ids.length === 0) return { updated: 0 };
+          const uniqueIds = [...new Set(ids.map((id) => String(id).trim()).filter(Boolean))].slice(
+            0,
+            200,
+          );
+          if (uniqueIds.length === 0) return { updated: 0 };
           const nowIso = new Date().toISOString();
-          for (const chunk of chunkArray(ids, 80)) {
+          for (const chunk of chunkArray(uniqueIds, 80)) {
             const placeholders = chunk.map(() => "?").join(", ");
             await db.exec(
               `UPDATE status_incidents SET status = 'identified', updated_at = ? WHERE id IN (${placeholders}) AND status = 'investigating'`,
               [nowIso, ...chunk],
             );
           }
-          return { updated: ids.length };
+          await opts.settingsSvc.bumpCacheEpoch();
+          return { updated: uniqueIds.length };
         },
       },
       {
@@ -152,8 +158,22 @@ export function createIncidentResourceSpec(opts: {
           ja: "選択したインシデントを解決済みにしますか？",
         },
         async handler({ ids }) {
+          const uniqueIds = [...new Set(ids.map((id) => String(id).trim()).filter(Boolean))].slice(
+            0,
+            200,
+          );
+          if (uniqueIds.length === 0) return { updated: 0 };
+          if (uniqueIds.length > 20 && opts.enqueueResolveBatch) {
+            const queued = await opts.enqueueResolveBatch(uniqueIds);
+            if (queued) {
+              return {
+                updated: 0,
+                message: `Queued ${uniqueIds.length} incident resolution(s) for background execution.`,
+              };
+            }
+          }
           let updated = 0;
-          for (const rawId of ids) {
+          for (const rawId of uniqueIds) {
             const res = await resolveIncidentById(
               opts.rawDb,
               Number(rawId),
@@ -163,6 +183,9 @@ export function createIncidentResourceSpec(opts: {
               updated += 1;
               await opts.emitIncidentResolved(res);
             }
+          }
+          if (updated > 0) {
+            await opts.settingsSvc.bumpCacheEpoch();
           }
           return { updated };
         },

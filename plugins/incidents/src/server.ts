@@ -1,3 +1,4 @@
+import { chunkArray } from "@openrin/db";
 import type { ResourceRuntimeService } from "@openrin/edge-core/resources";
 import { defineServerPlugin } from "@openrin/plugin-kernel/server";
 import { INCIDENTS_MIGRATIONS } from "./migrations.ts";
@@ -31,7 +32,7 @@ export const incidentsServerPlugin = defineServerPlugin({
   migrations: INCIDENTS_MIGRATIONS,
   inject: {
     required: ["router", "db", "settings"],
-    optional: ["email", "mcp", "resources", "notifier"],
+    optional: ["email", "mcp", "resources", "notifier", "queue"],
   },
   apply(ctx) {
     const router = ctx.require("router");
@@ -141,6 +142,55 @@ export const incidentsServerPlugin = defineServerPlugin({
       );
     });
 
+    const enqueueResolveBatch = async (ids: readonly string[]): Promise<boolean> => {
+      const queue = ctx.service("queue");
+      if (!queue) return false;
+      try {
+        for (const chunk of chunkArray(ids, 20)) {
+          await queue.enqueue({}, undefined, {
+            type: "incidents:resolve-batch",
+            data: { ids: chunk },
+          });
+        }
+        return true;
+      } catch (err) {
+        if (err instanceof Error && err.message === "queue.notConfigured") {
+          return false;
+        }
+        throw err;
+      }
+    };
+
+    ctx.inject(["queue"], (qCtx) => {
+      const queue = qCtx.require("queue");
+      qCtx.onDispose(
+        queue.register("incidents:resolve-batch", async (data, taskCtx) => {
+          const rawIds = Array.isArray(data.ids) ? data.ids : [];
+          const ids = [
+            ...new Set(
+              rawIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0),
+            ),
+          ].slice(0, 20);
+          if (ids.length === 0) return;
+          let resolvedAny = false;
+          for (const id of ids) {
+            const res = await resolveIncidentById(
+              taskCtx.db,
+              id,
+              "Marked resolved from admin console.",
+            );
+            if (res) {
+              resolvedAny = true;
+              await emitIncidentResolved(res);
+            }
+          }
+          if (resolvedAny) {
+            await settingsSvc.bumpCacheEpoch();
+          }
+        }),
+      );
+    });
+
     ctx.inject(["resources"], (resCtx) => {
       const resources = resCtx.require("resources") as ResourceRuntimeService;
       resCtx.onDispose(
@@ -151,6 +201,7 @@ export const incidentsServerPlugin = defineServerPlugin({
             settingsSvc,
             emitIncidentOpened,
             emitIncidentResolved,
+            enqueueResolveBatch,
           }),
         ),
       );
