@@ -9,7 +9,8 @@ Edge-native service availability monitoring, incident desk, public status page, 
 - **`status-page`**: Public SSR status dashboard (`/`), incident timeline (`/incidents`, `/incidents/:id`), live-refreshing `/_live/` pulse fragment (`status:pulse`), and dynamic SVG status badges (`/badge/:slug.svg`).
 - **`notifications`**: Decoupled EventBus subscriber delivering HMAC-SHA256 signed webhooks and alert emails via Queue with a read-only delivery audit log.
 - **`themes` & `theme-status`**: Status-page theme switcher and appearance configuration.
-- **Core Shell Plugins**: `admin-console`, `auth`, `modules`, `renderer-jsx`, `mcp`.
+- **Core Shell Plugins (from `@openrin/plugin-*` SDK)**: `admin-console`, `auth`, `modules`, `notifications`, `renderer-jsx`, `themes`, `mcp`.
+- **Runtime & CLI (from `@openrin/*` SDK)**: `@openrin/cli`, `@openrin/web-host`, and `@openrin/admin-app` configured via `rin.config.ts` (zero duplicated `apps/` or `scripts/`).
 
 ## Development
 

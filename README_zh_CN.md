@@ -4,8 +4,9 @@
 
 ## 内置插件（11 个）
 
-- **核心底座**：`admin-console`（管理控制台）、`auth`（认证与角色）、`renderer-jsx`（SSR 渲染）、`themes`（主题管理）、`modules`（模块管理）、`mcp`（MCP 工具服务）
-- **状态页业务**：`theme-status`（状态页主题）、`monitors`（定时探测与状态监控）、`incidents`（故障事件管理）、`status-page`（公开状态页）、`notifications`（多渠道告警通知）
+- **核心底座（来自 `@openrin/plugin-*` SDK）**：`admin-console`（管理控制台）、`auth`（认证与角色）、`renderer-jsx`（SSR 渲染）、`themes`（主题管理）、`notifications`（多渠道告警通知）、`modules`（模块管理）、`mcp`（MCP 工具服务）
+- **状态页业务（`plugins/*`）**：`theme-status`（状态页主题）、`monitors`（定时探测与状态监控）、`incidents`（故障事件管理）、`status-page`（公开状态页）
+- **应用宿主**：由 `rin.config.ts` 驱动 `@openrin/cli`、`@openrin/web-host` 与 `@openrin/admin-app`，零重复 `apps/` 与 `scripts/`。
 
 ## 快速开发
 

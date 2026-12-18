@@ -117,10 +117,16 @@ export const statusPageSsrPlugin = defineSsrPlugin({
         async load(matchCtx, params) {
           const monitor = await fetchMonitorBadgeData(matchCtx.db, params.slug ?? "");
           if (!monitor) return null;
+          const styleParam = matchCtx.url.searchParams.get("style");
+          const themeParam = matchCtx.url.searchParams.get("theme");
           return {
             data: null,
             rawResponse: {
-              body: renderStatusBadgeSvg(monitor),
+              body: renderStatusBadgeSvg({
+                ...monitor,
+                style: styleParam === "pill" ? "pill" : "flat",
+                theme: themeParam === "light" ? "light" : "dark",
+              }),
               contentType: "image/svg+xml; charset=utf-8",
               cacheControl: "public, max-age=60, s-maxage=120",
             },
