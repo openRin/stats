@@ -14,14 +14,41 @@ function inferFaviconMimeType(href: string): string | undefined {
   return undefined;
 }
 
+type StatusRenderContext = ThemeLayoutProps["render"] & {
+  pageBanner?: SsrNode;
+  pageBeforeMain?: SsrNode;
+  pageSidebarLeft?: SsrNode;
+  pageSidebarRight?: SsrNode;
+  pageAfterMain?: SsrNode;
+  footerExtra?: SsrNode;
+};
+
 export function StatusLayout({
   site,
-  render,
+  render: rawRender,
   headerActions,
   title,
   description,
   children,
 }: ThemeLayoutProps): SsrNode {
+  const render = rawRender as StatusRenderContext;
+  const hasSidebarLeft = Boolean(render.pageSidebarLeft);
+  const hasSidebarRight = Boolean(render.pageSidebarRight);
+  const hasSidebars = hasSidebarLeft || hasSidebarRight;
+  const mainBody: SsrNode =
+    render.pageBeforeMain || render.pageAfterMain ? (
+      <>
+        {render.pageBeforeMain ? (
+          <div class="rin-slot-before-main">{render.pageBeforeMain}</div>
+        ) : null}
+        {children}
+        {render.pageAfterMain ? (
+          <div class="rin-slot-after-main">{render.pageAfterMain}</div>
+        ) : null}
+      </>
+    ) : (
+      (children ?? null)
+    );
   const labels = STATUS_THEME_LABELS[site.locale] ?? STATUS_THEME_LABELS.en;
   const pageTitle = title ? `${title} - ${site.siteName}` : site.siteName;
   const pageDesc = description || site.siteDescription;
@@ -108,13 +135,44 @@ export function StatusLayout({
           </div>
         </header>
 
-        <main id="main" class="status-main" tabindex={-1}>
-          {children}
+        {render.pageBanner ? (
+          <div class="rin-slot-banner status-slot-banner">{render.pageBanner}</div>
+        ) : null}
+
+        <main
+          id="main"
+          class={hasSidebars ? "status-main status-main--slotted" : "status-main"}
+          tabindex={-1}
+        >
+          {hasSidebars ? (
+            <div
+              class="rin-slot-layout status-slot-layout"
+              data-has-left={hasSidebarLeft ? "true" : undefined}
+              data-has-right={hasSidebarRight ? "true" : undefined}
+            >
+              {hasSidebarLeft ? (
+                <aside class="rin-slot-sidebar rin-slot-sidebar--left">
+                  {render.pageSidebarLeft}
+                </aside>
+              ) : null}
+              <div class="rin-slot-main">{mainBody}</div>
+              {hasSidebarRight ? (
+                <aside class="rin-slot-sidebar rin-slot-sidebar--right">
+                  {render.pageSidebarRight}
+                </aside>
+              ) : null}
+            </div>
+          ) : (
+            mainBody
+          )}
         </main>
 
         <footer class="status-footer">
           <div class="status-footer-inner">
             <span>{customFooter || labels.poweredBy}</span>
+            {render.footerExtra ? (
+              <div class="rin-slot-footer-extra">{render.footerExtra}</div>
+            ) : null}
           </div>
         </footer>
 
