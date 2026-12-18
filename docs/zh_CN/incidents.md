@@ -8,7 +8,7 @@
 
 ```text
 plugins/incidents/
-├── rin-plugin.json               # 插件清单（Manifest v2），声明路由、事件订阅与服务能力
+├── rin.plugin.json               # 插件清单（Manifest v2），声明路由、事件订阅与服务能力
 ├── package.json
 └── src/
     ├── migrations.ts             # D1 迁移（status_incidents, status_incident_updates）
@@ -43,7 +43,7 @@ plugins/incidents/
 
 ## 清单与能力声明
 
-`plugins/incidents/rin-plugin.json`：
+`plugins/incidents/rin.plugin.json`：
 
 ```json
 {

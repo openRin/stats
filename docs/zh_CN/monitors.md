@@ -8,7 +8,7 @@
 
 ```text
 plugins/monitors/
-├── rin-plugin.json                  # 插件清单（Manifest v2）与服务端能力声明
+├── rin.plugin.json                  # 插件清单（Manifest v2）与服务端能力声明
 ├── package.json
 └── src/
     ├── migrations.ts                # D1 建表迁移（status_monitors, status_checks）
@@ -49,7 +49,7 @@ plugins/monitors/
 
 ## 清单与能力声明
 
-`plugins/monitors/rin-plugin.json`：
+`plugins/monitors/rin.plugin.json`：
 
 ```json
 {
@@ -229,7 +229,7 @@ export default defineServerPlugin({
 
 ### 2. 订阅 `monitor:status-changed` 实现自定义联动
 
-在自定义插件的 `rin-plugin.json` 中声明 `"serverCapabilities": { "events": ["monitor:status-changed"] }`（以便 `@openrin/cli` 生成 AOT 订阅映射），然后在 `server.ts` 中监听：
+在自定义插件的 `rin.plugin.json` 中声明 `"serverCapabilities": { "events": ["monitor:status-changed"] }`（以便 `@openrin/cli` 生成 AOT 订阅映射），然后在 `server.ts` 中监听：
 
 ```ts
 import { defineServerPlugin } from "@openrin/plugin-kernel/server";

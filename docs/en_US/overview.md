@@ -16,7 +16,7 @@ flowchart TB
     L1 --> L2 --> L3 --> L4 --> L5
 ```
 
-When you run `openrin sync` or `openrin build`, `@openrin/cli` inspects `rin.config.ts` and each plugin's `rin-plugin.json` manifest to generate `.rin/generated/`:
+When you run `openrin sync` or `openrin build`, `@openrin/cli` inspects `rin.config.ts` and each plugin's `rin.plugin.json` manifest to generate `.rin/generated/`:
 
 - `worker-entry.ts`: calls `createWorkerHandler(...)` from `@openrin/web-host`, wiring bundled themes, server plugins, SSR plugins, feature manifests, locked module IDs, and AOT dispatch tables.
 - `api-dispatch.ts`: generates static route resolution (`resolveRoutePluginIds`), public read path allowlisting (`isPublicReadPath`), and AOT plugin tables for EventBus subscribers, Cron, Queue, and inbound Email (`API_EVENT_SUBSCRIBERS`, `API_CRON_PLUGIN_IDS`, `API_QUEUE_PLUGIN_IDS`, `API_EMAIL_PLUGIN_IDS`) from `serverCapabilities`.

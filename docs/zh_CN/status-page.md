@@ -8,7 +8,7 @@
 
 ```text
 plugins/status-page/
-├── rin-plugin.json               # 纯 SSR 插件清单（仅声明 ssr 与 styles 入口）
+├── rin.plugin.json               # 纯 SSR 插件清单（仅声明 ssr 与 styles 入口）
 ├── package.json
 └── src/
     ├── ssr.tsx                   # SSR 插件入口：注册导航项、3 组页面路由与 1 个实时片段
@@ -41,7 +41,7 @@ plugins/status-page/
 
 ## 清单与能力声明
 
-`plugins/status-page/rin-plugin.json`：
+`plugins/status-page/rin.plugin.json`：
 
 ```json
 {

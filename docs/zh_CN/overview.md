@@ -16,7 +16,7 @@ flowchart TB
     L1 --> L2 --> L3 --> L4 --> L5
 ```
 
-运行 `openrin sync` 或 `openrin build` 时，`@openrin/cli` 会读取 `rin.config.ts` 以及各个插件的 `rin-plugin.json`，在 `.rin/generated/` 中自动生成：
+运行 `openrin sync` 或 `openrin build` 时，`@openrin/cli` 会读取 `rin.config.ts` 以及各个插件的 `rin.plugin.json`，在 `.rin/generated/` 中自动生成：
 
 - `worker-entry.ts`：调用 `@openrin/web-host` 的 `createWorkerHandler(...)`，一次性注入所有主题、服务端插件、SSR 插件、功能清单、锁定模块列表与 AOT 分发器。
 - `api-dispatch.ts`：根据各插件清单中的 `serverCapabilities` 生成静态路由分发函数 `resolveRoutePluginIds`、公开只读路径白名单 `isPublicReadPath`，以及事件/定时任务/队列/入站邮件的 AOT 插件列表（`API_EVENT_SUBSCRIBERS`、`API_CRON_PLUGIN_IDS`、`API_QUEUE_PLUGIN_IDS`、`API_EMAIL_PLUGIN_IDS`）。

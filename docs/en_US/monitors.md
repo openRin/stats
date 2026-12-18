@@ -8,7 +8,7 @@ The `monitors` plugin (package `@openrin/plugin-monitors`, directory `plugins/mo
 
 ```text
 plugins/monitors/
-├── rin-plugin.json                  # Plugin manifest (Manifest v2) & serverCapabilities
+├── rin.plugin.json                  # Plugin manifest (Manifest v2) & serverCapabilities
 ├── package.json
 └── src/
     ├── migrations.ts                # D1 schema migrations (status_monitors, status_checks)
@@ -49,7 +49,7 @@ plugins/monitors/
 
 ## Manifest & Capabilities
 
-`plugins/monitors/rin-plugin.json`:
+`plugins/monitors/rin.plugin.json`:
 
 ```json
 {
@@ -229,7 +229,7 @@ export default defineServerPlugin({
 
 ### 2. Subscribing to `monitor:status-changed`
 
-Declare `"serverCapabilities": { "events": ["monitor:status-changed"] }` in your plugin's `rin-plugin.json` (so `@openrin/cli` wires AOT dispatch), then subscribe in `server.ts`:
+Declare `"serverCapabilities": { "events": ["monitor:status-changed"] }` in your plugin's `rin.plugin.json` (so `@openrin/cli` wires AOT dispatch), then subscribe in `server.ts`:
 
 ```ts
 import { defineServerPlugin } from "@openrin/plugin-kernel/server";

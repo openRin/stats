@@ -8,7 +8,7 @@ The `status-page` plugin (package `@openrin/plugin-status-page`, directory `plug
 
 ```text
 plugins/status-page/
-├── rin-plugin.json               # Pure SSR plugin manifest (ssr + styles only)
+├── rin.plugin.json               # Pure SSR plugin manifest (ssr + styles only)
 ├── package.json
 └── src/
     ├── ssr.tsx                   # SSR plugin entrypoint: nav items, 3 page definitions & 1 live fragment
@@ -41,7 +41,7 @@ All HTML pages wrap their content inside the active theme's `theme.Layout` (defa
 
 ## Manifest & Capabilities
 
-`plugins/status-page/rin-plugin.json`:
+`plugins/status-page/rin.plugin.json`:
 
 ```json
 {

@@ -8,7 +8,7 @@
 
 ```text
 plugins/theme-status/
-├── rin-plugin.json       # 主题清单（kind: "theme", id: "status"）
+├── rin.plugin.json       # 主题清单（kind: "theme", id: "status"）
 ├── package.json
 └── src/
     ├── index.tsx         # 主题入口：defineTheme(...) 与 404 回退视图
@@ -45,7 +45,7 @@ export const themeStatus = defineTheme({
 
 ## 清单与能力声明
 
-`plugins/theme-status/rin-plugin.json`：
+`plugins/theme-status/rin.plugin.json`：
 
 ```json
 {

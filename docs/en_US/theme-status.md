@@ -8,7 +8,7 @@
 
 ```text
 plugins/theme-status/
-├── rin-plugin.json       # Theme manifest (kind: "theme", id: "status")
+├── rin.plugin.json       # Theme manifest (kind: "theme", id: "status")
 ├── package.json
 └── src/
     ├── index.tsx         # Theme entrypoint: defineTheme(...) & 404 fallback page
@@ -45,7 +45,7 @@ Because `status-page` owns `/`, `/incidents`, `/incidents/:id`, and `/badge/:slu
 
 ## Manifest & Capabilities
 
-`plugins/theme-status/rin-plugin.json`:
+`plugins/theme-status/rin.plugin.json`:
 
 ```json
 {

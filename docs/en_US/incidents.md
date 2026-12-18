@@ -8,7 +8,7 @@ The `incidents` plugin (package `@openrin/plugin-incidents`, directory `plugins/
 
 ```text
 plugins/incidents/
-├── rin-plugin.json               # Plugin manifest (Manifest v2) declaring routes, events & services
+├── rin.plugin.json               # Plugin manifest (Manifest v2) declaring routes, events & services
 ├── package.json
 └── src/
     ├── migrations.ts             # D1 migrations (status_incidents, status_incident_updates)
@@ -43,7 +43,7 @@ plugins/incidents/
 
 ## Manifest & Capabilities
 
-`plugins/incidents/rin-plugin.json`:
+`plugins/incidents/rin.plugin.json`:
 
 ```json
 {
@@ -227,7 +227,7 @@ curl -X POST "https://status.example.com/api/v1/admin/notifications/channels" \
 
 ### 3. Reacting to `incident:opened` in a Custom Plugin
 
-Declare `"events": ["incident:opened", "incident:resolved"]` in your plugin's `rin-plugin.json`, then subscribe in `server.ts`:
+Declare `"events": ["incident:opened", "incident:resolved"]` in your plugin's `rin.plugin.json`, then subscribe in `server.ts`:
 
 ```ts
 import { defineServerPlugin } from "@openrin/plugin-kernel/server";
