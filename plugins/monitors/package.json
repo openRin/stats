@@ -3,6 +3,13 @@
   "version": "1.0.1-alpha29",
   "private": true,
   "type": "module",
+  "files": [
+    "rin.plugin.json",
+    "src",
+    "!src/**/__tests__",
+    "!src/**/*.test.*",
+    "!src/**/*.spec.*"
+  ],
   "scripts": {
     "check": "tsc --runExternalCode --noEmit"
   },
