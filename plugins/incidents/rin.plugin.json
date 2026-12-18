@@ -3,7 +3,7 @@
   "id": "incidents",
   "kind": "plugin",
   "name": "Incident Desk",
-  "version": "1.0.1-alpha28",
+  "version": "1.0.1-alpha29",
   "author": "Rin",
   "description": "Automated incident lifecycle from monitor events and inbound alert emails",
   "i18n": {

@@ -3,7 +3,7 @@
   "id": "status-page",
   "kind": "plugin",
   "name": "Status Page",
-  "version": "1.0.1-alpha28",
+  "version": "1.0.1-alpha29",
   "author": "Rin",
   "description": "Public service status dashboard, incident timeline, live pulse fragment, and SVG status badges",
   "i18n": {

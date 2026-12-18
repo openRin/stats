@@ -3,7 +3,7 @@
   "id": "monitors",
   "kind": "plugin",
   "name": "Service Monitors",
-  "version": "1.0.1-alpha28",
+  "version": "1.0.1-alpha29",
   "author": "Rin",
   "description": "Edge uptime monitors, Cron + Queue HTTP probes, and status transition events",
   "i18n": {
