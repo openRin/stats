@@ -1,10 +1,10 @@
-# AGENTS.md — Rin Stats
+# AGENTS.md — Rin Stats (`openRin/stats`)
 
 Edge Status & Alert Desk: Cloudflare Workers + D1, Workers-native micro-frameworks, `@openrin/*` SDK (`openRin/sdk`), Vue 3 Admin SPA, Vite 8.
 
 ## Commands
 
-`bun run`: `dev` (Worker), `dev:admin`, `build` (syncs plugins + admin + web), `check`, `lint`, `lint:fix`, `test`, `db:migrate:local`, `deploy`.
+`bun run`: `dev` / `dev:status` (Worker), `dev:admin`, `build` / `build:status` (syncs plugins + admin + web), `plugins:sync` / `plugins:sync:status`, `check` (`turbo check && openrin check-i18n`), `lint`, `lint:fix`, `test`, `db:migrate:local`, `deploy`.
 
 ## Acyclic DAG (strictly downward `@openrin/*`)
 
@@ -14,15 +14,29 @@ Edge Status & Alert Desk: Cloudflare Workers + D1, Workers-native micro-framewor
 4. `plugins/*` + `@openrin/plugin-*` (`openRin/sdk`) — 7 shared platform plugins (`admin-console`, `auth`, `renderer-jsx`, `themes`, `notifications`, `modules`, `mcp`) consumed from `@openrin/plugin-*`, plus 4 stats-domain plugins in `plugins/*` (`theme-status`, `monitors`, `incidents`, `status-page`); 6 locked core plugins (`admin-console`, `auth`, `renderer-jsx`, `modules`, `monitors`, `status-page`).
 5. `rin.config.ts` + `@openrin/cli` / `@openrin/web-host` / `@openrin/admin-app` — no local `apps/` or `scripts/`; `openrin sync|build|dev|deploy` generates `.rin/generated/*` and `.rin/dist/*`.
 
-## Rules
+## Branching & Release Governance
 
-- **Files**: Target <300 lines/file. No `.mjs` (`.ts`/`.js` only).
-- **Frameworks**: Vue 3 (`<script setup lang="ts">`, typed `defineProps`/`defineEmits`) in admin plugins (`@openrin/admin-app` hosts the SPA). Never add React.
-- **Styling**: Pure `.less` + `@openrin/ui/styles/tokens.less` vars. No Tailwind.
-- **UI & Forms**: Use `@openrin/jsx` + `@openrin/ui/ssr` (SSR) and `@openrin/ui` `Rin*` (Vue) layout/UI primitives instead of raw flex/grid `<div>`s, and `RinSelect`/`RinCheckbox`/`RinFileUpload` over native inputs.
-- **Feedback & Modals**: Zero-CLS `toast` (`RinToaster`) over inline alerts; `RinDialog`/`RinPopover` over toggled inline form blocks.
+- Develop on `main` (`dev` is source-only — never publish `dev` to npm on push).
+- Release train: `main` → daily `nightly` (when changed) → `release/X.Y` branch (`alpha` → `rc` → `release`). Features land on `main` only; bugfixes land on `main` first and cherry-pick to active `release/*` when applicable.
+- Commits: Conventional (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`).
+
+## Issue & PR Fix Protocol
+
+When fixing `#N`:
+1. Keep changes strictly localized to the owning plugin/package (`plugins/*`, `tests/`, `docs/`).
+2. Verify with full checks (`bun run build && bun run check && bun run lint && bun run test`) and concrete evidence (test output, `curl`, or browser screenshot).
+3. Commit with `Fixes #N`, push `main` (and cherry-pick to active `release/*` if applicable).
+4. Comment on `#N` in `en_US` with the fix summary, verification evidence, commit SHA(s), and upgrade channel/version.
+
+## Architecture & Engineering Boundaries
+
+- **Files**: Target `<300` lines per non-test source file. No `.mjs` (`.ts`/`.js` only).
+- **Frameworks & UI**: Vue 3 (`<script setup lang="ts">`, typed `defineProps`/`defineEmits`) in admin plugins (`@openrin/admin-app` hosts the SPA); zero-Vue vanilla TS for client islands. Never add React. Use `@openrin/jsx` + `@openrin/ui/ssr` (SSR) and `@openrin/ui` `Rin*` (Vue) primitives (`RinSelect`/`RinCheckbox`/`RinFileUpload`, zero-CLS `toast`, `RinDialog`/`RinPopover`) instead of raw flex/grid `<div>`s or native inputs.
 - **Icons**: No hand-written `<svg>`. Use `lucide-vue-next` (`:size="N"`, not `width`/`height`) in Vue; `<Icon icon={...} />` (`@openrin/ui/ssr` + `lucide`) in SSR.
+- **Styling**: Pure `.less` (no Tailwind). Use host CSS vars (`var(--rin-*)`) directly — NEVER bare-`@import "@openrin/ui/styles/*.less"` in plugins/themes (enforced by `@openrin/cli` build guard).
+- **I18N**: Plugin-owned translations live inside each plugin (`src/i18n/` or `src/admin/locales/`) and load lazily via `admin.addLocaleLoader(...)` (or plugin public translator) — never leak plugin strings into core packages.
+- **Caching & D1 Consistency**: Use typed `@openrin/server/cache-scope` helpers (`setCacheScope`, `resourceCacheScope`, `skipD1Bookmark`) — never hardcode raw `X-Rin-Cache-Scope` / `X-Rin-Skip-D1-Bookmark` headers.
 - **Types & Data**: `strict: true`, avoid `any`. Validate inputs with `@openrin/contracts` (`v`/`validateJson`); query D1 via `@openrin/db` helpers.
-- **Workers & Free Tier**: Worker + D1 (`DB`) + Queue (`TASK_QUEUE`, `max_batch_size: 1`) are required (`waitUntil` is banned in production code). Never require KV/Images/R2. Use Workers-native APIs; no Node-only APIs in Worker/plugin runtime code.
+- **Workers & Free Tier**: Worker + D1 (`DB`) + Queue (`TASK_QUEUE`, `max_batch_size: 1`) are required (`waitUntil` is banned in production code). Never require KV/Images/R2. Use Workers-native APIs only; no Node-only APIs in Worker/plugin runtime code.
 - **HTML Safety**: All stored/rendered user HTML or SVG must pass `sanitizeRenderedHtml` (`@openrin/markdown/edge`).
-- **Commits**: Conventional (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`).
+- **Docs Sync (Mandatory)**: Update bilingual docs in `docs/zh_CN/` and `docs/en_US/` whenever user-facing features, architecture, or plugin manifests change.
