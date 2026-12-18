@@ -109,6 +109,10 @@ export const monitorsServerPlugin = defineServerPlugin({
             "statusCode",
             "latencyMs",
           ],
+          defaultTemplate: {
+            subject: "[{{siteName}}] Monitor down: {{title}}",
+            body: "Monitor: {{title}}\nDetails: {{content}}\nURL: {{url}}\nTime: {{timestamp}}",
+          },
           samplePayload: {
             title: "Main API",
             summary: "HTTP 503 (412 ms)",
@@ -141,6 +145,10 @@ export const monitorsServerPlugin = defineServerPlugin({
             "statusCode",
             "latencyMs",
           ],
+          defaultTemplate: {
+            subject: "[{{siteName}}] Monitor recovered: {{title}}",
+            body: "Monitor: {{title}} is back online.\nDetails: {{content}}\nURL: {{url}}\nTime: {{timestamp}}",
+          },
           samplePayload: {
             title: "Main API",
             summary: "HTTP 200 (84 ms)",

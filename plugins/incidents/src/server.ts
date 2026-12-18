@@ -94,6 +94,10 @@ export const incidentsServerPlugin = defineServerPlugin({
             "monitorSlug",
             "status",
           ],
+          defaultTemplate: {
+            subject: "[{{siteName}}] Incident opened: {{title}}",
+            body: "Incident: {{title}}\nSummary: {{content}}\nStatus: {{status}}\nTime: {{timestamp}}",
+          },
           samplePayload: {
             title: "Main API is down",
             summary: "HTTP 503 returned from edge probe",
@@ -132,6 +136,10 @@ export const incidentsServerPlugin = defineServerPlugin({
             "monitorSlug",
             "status",
           ],
+          defaultTemplate: {
+            subject: "[{{siteName}}] Incident resolved: {{title}}",
+            body: "Incident resolved: {{title}}\nSummary: {{content}}\nTime: {{timestamp}}",
+          },
           samplePayload: {
             title: "Main API is down",
             summary: "Service recovered and latency normalized",
