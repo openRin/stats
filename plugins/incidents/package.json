@@ -1,6 +1,6 @@
 {
   "name": "@openrin/plugin-incidents",
-  "version": "1.0.1-alpha29",
+  "version": "1.0.1-alpha30",
   "private": true,
   "type": "module",
   "files": [
@@ -14,11 +14,11 @@
     "check": "tsc --noEmit"
   },
   "dependencies": {
-    "@openrin/contracts": "1.0.1-alpha29",
-    "@openrin/db": "1.0.1-alpha29",
-    "@openrin/edge-core": "1.0.1-alpha29",
-    "@openrin/plugin-kernel": "1.0.1-alpha29",
-    "@openrin/server": "1.0.1-alpha29"
+    "@openrin/contracts": "1.0.1-alpha30",
+    "@openrin/db": "1.0.1-alpha30",
+    "@openrin/edge-core": "1.0.1-alpha30",
+    "@openrin/plugin-kernel": "1.0.1-alpha30",
+    "@openrin/server": "1.0.1-alpha30"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "latest",

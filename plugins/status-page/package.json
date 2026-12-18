@@ -1,6 +1,6 @@
 {
   "name": "@openrin/plugin-status-page",
-  "version": "1.0.1-alpha29",
+  "version": "1.0.1-alpha30",
   "private": true,
   "type": "module",
   "files": [
@@ -14,11 +14,11 @@
     "check": "tsc --noEmit"
   },
   "dependencies": {
-    "@openrin/contracts": "1.0.1-alpha29",
-    "@openrin/core": "1.0.1-alpha29",
-    "@openrin/jsx": "1.0.1-alpha29",
-    "@openrin/plugin-kernel": "1.0.1-alpha29",
-    "@openrin/theme-sdk": "1.0.1-alpha29",
+    "@openrin/contracts": "1.0.1-alpha30",
+    "@openrin/core": "1.0.1-alpha30",
+    "@openrin/jsx": "1.0.1-alpha30",
+    "@openrin/plugin-kernel": "1.0.1-alpha30",
+    "@openrin/theme-sdk": "1.0.1-alpha30",
     "lucide": "^1.0.0"
   },
   "devDependencies": {
