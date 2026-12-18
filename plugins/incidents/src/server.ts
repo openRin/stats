@@ -2,6 +2,7 @@ import type { ResourceRuntimeService } from "@openrin/edge-core/resources";
 import { defineServerPlugin } from "@openrin/plugin-kernel/server";
 import { INCIDENTS_MIGRATIONS } from "./migrations.ts";
 import { parseInboundAlertEmail } from "./server/email-parser.ts";
+import { INCIDENT_NOTIFICATION_EVENTS } from "./server/events.ts";
 import { registerIncidentMcpTools } from "./server/mcp-tools.ts";
 import { type IncidentRow, openIncident, resolveIncidentById } from "./server/repository.ts";
 import { createIncidentResourceSpec } from "./server/resource.ts";
@@ -72,84 +73,9 @@ export const incidentsServerPlugin = defineServerPlugin({
     ctx.inject(["notifier"], (nCtx) => {
       const notifier = nCtx.require("notifier");
       if (!notifier.registerEvent) return;
-      nCtx.onDispose(
-        notifier.registerEvent({
-          id: "incident.opened",
-          name: "Incident Opened",
-          description: "Triggered when a new service incident is created.",
-          i18n: {
-            "zh-CN": { name: "故障事件开启", description: "新建或自动触发故障事件时发送" },
-            "zh-TW": { name: "故障事件開啟", description: "新增或自動觸發故障事件時發送" },
-            ja: {
-              name: "インシデント発生",
-              description: "新しいインシデントが作成されたときに送信",
-            },
-          },
-          variables: [
-            "siteName",
-            "title",
-            "content",
-            "severity",
-            "source",
-            "monitorSlug",
-            "status",
-          ],
-          defaultTemplate: {
-            subject: "[{{siteName}}] Incident opened: {{title}}",
-            body: "Incident: {{title}}\nSummary: {{content}}\nStatus: {{status}}\nTime: {{timestamp}}",
-          },
-          samplePayload: {
-            title: "Main API is down",
-            summary: "HTTP 503 returned from edge probe",
-            severity: "critical",
-            source: "monitor",
-            monitorSlug: "main-api",
-            status: "investigating",
-          },
-        }),
-      );
-      nCtx.onDispose(
-        notifier.registerEvent({
-          id: "incident.resolved",
-          name: "Incident Resolved",
-          description: "Triggered when an active service incident is resolved.",
-          i18n: {
-            "zh-CN": {
-              name: "故障事件已恢复",
-              description: "进行中的故障事件标记为已恢复时发送",
-            },
-            "zh-TW": {
-              name: "故障事件已恢復",
-              description: "進行中的故障事件標記為已恢復時發送",
-            },
-            ja: {
-              name: "インシデント解決",
-              description: "対応中のインシデントが解決済みに遷移したときに送信",
-            },
-          },
-          variables: [
-            "siteName",
-            "title",
-            "content",
-            "severity",
-            "source",
-            "monitorSlug",
-            "status",
-          ],
-          defaultTemplate: {
-            subject: "[{{siteName}}] Incident resolved: {{title}}",
-            body: "Incident resolved: {{title}}\nSummary: {{content}}\nTime: {{timestamp}}",
-          },
-          samplePayload: {
-            title: "Main API is down",
-            summary: "Service recovered and latency normalized",
-            severity: "critical",
-            source: "monitor",
-            monitorSlug: "main-api",
-            status: "resolved",
-          },
-        }),
-      );
+      for (const event of INCIDENT_NOTIFICATION_EVENTS) {
+        nCtx.onDispose(notifier.registerEvent(event));
+      }
     });
 
     ctx.on("monitor:status-changed", async (rawEvent) => {

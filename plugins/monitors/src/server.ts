@@ -1,6 +1,7 @@
 import type { ResourceRuntimeService } from "@openrin/edge-core/resources";
 import { defineServerPlugin } from "@openrin/plugin-kernel/server";
 import { MONITORS_MIGRATIONS } from "./migrations.ts";
+import { MONITOR_NOTIFICATION_EVENTS } from "./server/events.ts";
 import { executeMonitorProbe, type MonitorRow, type ProbeOutcome } from "./server/probe.ts";
 import { listPublicMonitors } from "./server/repository.ts";
 import { createMonitorResourceSpec } from "./server/resource.ts";
@@ -87,78 +88,9 @@ export const monitorsServerPlugin = defineServerPlugin({
     ctx.inject(["notifier"], (nCtx) => {
       const notifier = nCtx.require("notifier");
       if (!notifier.registerEvent) return;
-      nCtx.onDispose(
-        notifier.registerEvent({
-          id: "monitor.down",
-          name: "Monitor Down",
-          description: "Triggered when an enabled monitor probe transitions to down.",
-          i18n: {
-            "zh-CN": { name: "监控目标离线", description: "启用的监控目标探测转为离线时触发" },
-            "zh-TW": { name: "監控目標離線", description: "啟用的監控目標探測轉為離線時觸發" },
-            ja: {
-              name: "監視ターゲット停止",
-              description: "有効な監視ターゲットが停止状態に遷移したときに送信",
-            },
-          },
-          variables: [
-            "siteName",
-            "title",
-            "content",
-            "url",
-            "monitorSlug",
-            "statusCode",
-            "latencyMs",
-          ],
-          defaultTemplate: {
-            subject: "[{{siteName}}] Monitor down: {{title}}",
-            body: "Monitor: {{title}}\nDetails: {{content}}\nURL: {{url}}\nTime: {{timestamp}}",
-          },
-          samplePayload: {
-            title: "Main API",
-            summary: "HTTP 503 (412 ms)",
-            url: "https://api.example.com/health",
-            monitorSlug: "main-api",
-            statusCode: 503,
-            latencyMs: 412,
-          },
-        }),
-      );
-      nCtx.onDispose(
-        notifier.registerEvent({
-          id: "monitor.recovered",
-          name: "Monitor Recovered",
-          description: "Triggered when a down monitor recovers to operational.",
-          i18n: {
-            "zh-CN": { name: "监控目标恢复", description: "离线监控目标恢复正常运行时触发" },
-            "zh-TW": { name: "監控目標恢復", description: "離線監控目標恢復正常運作時觸發" },
-            ja: {
-              name: "監視ターゲット復旧",
-              description: "停止中の監視ターゲットが正常稼働に復旧したときに送信",
-            },
-          },
-          variables: [
-            "siteName",
-            "title",
-            "content",
-            "url",
-            "monitorSlug",
-            "statusCode",
-            "latencyMs",
-          ],
-          defaultTemplate: {
-            subject: "[{{siteName}}] Monitor recovered: {{title}}",
-            body: "Monitor: {{title}} is back online.\nDetails: {{content}}\nURL: {{url}}\nTime: {{timestamp}}",
-          },
-          samplePayload: {
-            title: "Main API",
-            summary: "HTTP 200 (84 ms)",
-            url: "https://api.example.com/health",
-            monitorSlug: "main-api",
-            statusCode: 200,
-            latencyMs: 84,
-          },
-        }),
-      );
+      for (const event of MONITOR_NOTIFICATION_EVENTS) {
+        nCtx.onDispose(notifier.registerEvent(event));
+      }
     });
 
     ctx.inject(["cron"], (cCtx) => {
