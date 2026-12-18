@@ -197,7 +197,7 @@ export const monitorsServerPlugin = defineServerPlugin({
             .prepare("SELECT * FROM status_monitors WHERE id = ? LIMIT 1")
             .bind(monitorId)
             .first<MonitorRow>();
-          if (!row || !row.enabled) return;
+          if (!row?.enabled) return;
           const outcome = await executeMonitorProbe(taskCtx.db, row);
           await settingsSvc.bumpCacheEpoch();
           await emitStatusChange(outcome, row.url);

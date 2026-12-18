@@ -81,12 +81,12 @@ export const themeStatus = defineTheme({
 ### `StatusLayout` 结构（`src/Layout.tsx`）
 
 1. **`<head>` 元信息**：
-   - 自动根据 `site.siteFavicon` 后缀推断 MIME 类型（`.webp` / `.png` / `.svg` / `.ico`），并输出 `<link rel="apple-touch-icon">`。
+   - 自动根据 `site.siteFavicon` 后缀推断 MIME 类型（`.webp` / `.png` / `.svg` / `.ico`）输出 `<link rel="icon">`（不重复输出 `apple-touch-icon`，由 `@openrin/server` 动态响应 `/apple-touch-icon.png`）。
    - 自动输出 `<link rel="canonical">`、Open Graph（`og:site_name`、`og:title`、`og:description`、`og:type`、`og:url`）以及多语言 `<link rel="alternate" hreflang="...">`。
    - 渲染 `render.headAssets`、同步内联脚本 `HEAD_THEME_SCRIPT` 与 `render.headExtra`。
 2. **粘性顶栏（`.status-topbar`）**：
-   - 左侧品牌区：优先取 `site.siteAvatar || site.siteFavicon`，仅在站点配置了头像或图标时通过 `<RinImage class="status-brand-logo" />` 渲染品牌图标，未配置时仅显示 `site.siteName` 与可选 `brandTagline`。
-   - 右侧操作区：主导航（多语言 `aria-label`，自动标记 `aria-current="page"`），以及由 `@openrin/web-host` 统一注入的 `headerActions`（包含多语言切换与浅色/暗色切换按钮，包裹于 `.status-header-actions`）。
+   - 左侧品牌区：优先取 `site.siteAvatar || site.siteFavicon`，仅在站点配置了头像或图标时通过 `<RinImage class="status-brand-logo" />` 渲染品牌图标（`/blob/_site/*` 资源使用 `size="full"` 以复用与 `<link rel="icon">` 相同的缓存 URL），未配置时仅显示 `site.siteName` 与可选 `brandTagline`。
+   - 右侧操作区：主导航（多语言 `aria-label`，依据 `item.active` 标记 `aria-current="page"`，支持外链 `target="_blank" rel="noopener noreferrer"`），以及由 `@openrin/web-host` 统一注入的 `headerActions`（包含多语言切换与浅色/暗色切换按钮，包裹于 `.status-header-actions`）。
 3. **无障碍支持**：顶部包含仅屏幕阅读器可见的跳至正文链接（`.sr-only.status-skip-link` -> `#main`），主容器设置 `tabindex={-1}`，主导航具备本地化 `aria-label`。
 
 ### 零闪烁暗色模式水合（`src/theme-script.ts`）

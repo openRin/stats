@@ -81,12 +81,12 @@ Defined in `src/meta.ts` and automatically rendered as a settings form by `@open
 ### `StatusLayout` (`src/Layout.tsx`)
 
 1. **`<head>` metadata**:
-   - Infers favicon MIME types automatically from `.webp`, `.png`, `.svg`, and `.ico` extensions and emits `<link rel="apple-touch-icon">`.
+   - Infers favicon MIME types automatically from `.webp`, `.png`, `.svg`, and `.ico` extensions on `<link rel="icon">` (omitting duplicate `<link rel="apple-touch-icon">`, as `@openrin/server` serves `/apple-touch-icon.png` dynamically).
    - Emits `<link rel="canonical">`, Open Graph tags (`og:site_name`, `og:title`, `og:description`, `og:type`, `og:url`), and `<link rel="alternate" hreflang="...">` for every enabled locale.
    - Injects `render.headAssets`, inline `HEAD_THEME_SCRIPT`, and `render.headExtra`.
 2. **Sticky top bar (`.status-topbar`)**:
-   - Brand lockup: resolves `site.siteAvatar || site.siteFavicon` and renders `<RinImage class="status-brand-logo" />` only when configured (omitting any icon when unset), alongside `site.siteName` and optional `brandTagline`.
-   - Right cluster: primary nav links (with localized `aria-label` and `aria-current="page"`) and `@openrin/web-host`'s `headerActions` slot (locale dropdown and light/dark toggle) wrapped in `.status-header-actions`.
+   - Brand lockup: resolves `site.siteAvatar || site.siteFavicon` and renders `<RinImage class="status-brand-logo" />` only when configured (using `size="full"` for `/blob/_site/*` assets so the logo shares the exact HTTP cache URL with `<link rel="icon">`), alongside `site.siteName` and optional `brandTagline`.
+   - Right cluster: primary nav links (with localized `aria-label`, `aria-current="page"` driven by `item.active`, and `target="_blank" rel="noopener noreferrer"` for external links) and `@openrin/web-host`'s `headerActions` slot (locale dropdown and light/dark toggle) wrapped in `.status-header-actions`.
 3. **Accessibility**: includes a visually hidden skip link (`.sr-only.status-skip-link` → `#main`), `tabindex={-1}` on `<main>`, and a localized `aria-label` on the primary navigation landmark.
 
 ### Zero-FOUC Color Mode Hydration (`src/theme-script.ts`)

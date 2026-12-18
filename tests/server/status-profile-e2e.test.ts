@@ -545,7 +545,6 @@ describe("Profile 2 (status): Edge Status & Alert Desk E2E", () => {
         initialized: true,
         activeThemeId: "classic",
         themeSettings: {},
-        navPages: [],
         i18n: {
           defaultLocale: "en" as const,
           enabledLocales: ["en" as const],
@@ -560,10 +559,35 @@ describe("Profile 2 (status): Edge Status & Alert Desk E2E", () => {
         cacheEpoch: 1,
         pageSize: 10,
       };
-      const navItems = buildThemeNavItems(siteConfig, "en", "/", t, ssrNav, {
-        includeDefaultBlogNav: false,
-      });
+      const navItems = buildThemeNavItems(siteConfig, "en", "/", t, ssrNav);
       expect(navItems.map((n) => n.label)).toEqual(["Status", "Incidents"]);
+      expect(navItems[0]?.active).toBe(true);
+      expect(navItems[1]?.active).toBe(false);
+
+      const customNavItems = buildThemeNavItems(
+        {
+          ...siteConfig,
+          navigation: [
+            { id: "/incidents", kind: "builtin", target: "/incidents", visible: true },
+            { id: "/", kind: "builtin", target: "/", label: "Overview", visible: true },
+            {
+              id: "docs",
+              kind: "custom",
+              label: "Docs",
+              href: "https://docs.status.test",
+              external: true,
+              visible: true,
+            },
+          ],
+        },
+        "en",
+        "/",
+        t,
+        ssrNav,
+      );
+      expect(customNavItems.map((n) => n.label)).toEqual(["Incidents", "Overview", "Docs"]);
+      expect(customNavItems[1]?.active).toBe(true);
+      expect(customNavItems[2]?.external).toBe(true);
 
       const siteVm = {
         ...siteConfig,
@@ -612,11 +636,38 @@ describe("Profile 2 (status): Edge Status & Alert Desk E2E", () => {
       expect(homeHtml).not.toContain("status-brand-mark");
       expect(homeHtml).not.toContain("status-brand-logo");
 
+      const customNavHtml = await renderHtmlDocument(
+        homeDef.render({
+          data: homeLoaded!.data,
+          theme: themeStatus as unknown as Record<string, unknown>,
+          site: { ...siteVm, navItems: customNavItems } as unknown as Record<string, unknown>,
+          render: {
+            origin: "https://status.test",
+            pathname: "/",
+            headAssets: null,
+            bodyEndAssets: null,
+          },
+          slots: {},
+          renderIsland: (() => null) as never,
+          url: new URL("https://status.test/"),
+        }) as never,
+      );
+      expect(customNavHtml).toContain(
+        '<a href="https://docs.status.test" class="status-nav-link" target="_blank" rel="noopener noreferrer">Docs</a>',
+      );
+      expect(customNavHtml).toContain('aria-current="page">Overview</a>');
+      expect(customNavHtml.indexOf(">Incidents<")).toBeLessThan(
+        customNavHtml.indexOf(">Overview<"),
+      );
+
       const withFaviconHtml = await renderHtmlDocument(
         homeDef.render({
           data: homeLoaded!.data,
           theme: themeStatus as unknown as Record<string, unknown>,
-          site: { ...siteVm, siteFavicon: uploadedAssetUrl } as unknown as Record<string, unknown>,
+          site: {
+            ...siteVm,
+            siteFavicon: "/blob/_site/test.webp",
+          } as unknown as Record<string, unknown>,
           render: {
             origin: "https://status.test",
             pathname: "/",
@@ -629,7 +680,14 @@ describe("Profile 2 (status): Edge Status & Alert Desk E2E", () => {
         }) as never,
       );
       expect(withFaviconHtml).toContain("status-brand-logo");
-      expect(withFaviconHtml).toContain(uploadedAssetUrl);
+      expect(withFaviconHtml).toContain(
+        '<link rel="icon" href="/blob/_site/test.webp" type="image/webp"/>',
+      );
+      expect(withFaviconHtml).not.toContain("apple-touch-icon");
+      expect(withFaviconHtml).toContain(
+        '<img class="status-brand-logo" src="/blob/_site/test.webp"',
+      );
+      expect(withFaviconHtml).not.toContain("/blob/_site/test.webp?w=320");
       expect(withFaviconHtml).not.toContain("status-brand-mark");
 
       const emailIncidentId = incAfterEmail.items[0]!.id;

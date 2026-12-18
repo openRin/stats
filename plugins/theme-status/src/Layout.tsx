@@ -44,10 +44,7 @@ export function StatusLayout({
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         {faviconHref ? (
-          <>
-            <link rel="icon" href={faviconHref} type={inferFaviconMimeType(faviconHref)} />
-            <link rel="apple-touch-icon" href={faviconHref} />
-          </>
+          <link rel="icon" href={faviconHref} type={inferFaviconMimeType(faviconHref)} />
         ) : (
           <link rel="icon" href="data:," />
         )}
@@ -78,7 +75,7 @@ export function StatusLayout({
                 <RinImage
                   src={brandLogoHref}
                   alt={site.siteName}
-                  size="xs"
+                  size={brandLogoHref.startsWith("/blob/_site/") ? "full" : "xs"}
                   loading="eager"
                   class="status-brand-logo"
                 />
@@ -96,7 +93,9 @@ export function StatusLayout({
                     <a
                       href={item.href}
                       class="status-nav-link"
-                      aria-current={render.pathname === item.href ? "page" : undefined}
+                      aria-current={item.active ? "page" : undefined}
+                      target={item.external ? "_blank" : undefined}
+                      rel={item.external ? "noopener noreferrer" : undefined}
                     >
                       {item.label}
                     </a>

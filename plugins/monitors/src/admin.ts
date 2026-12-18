@@ -1,7 +1,8 @@
+import type { AssertExactDictionary, FlattenDictionaryKeys } from "@openrin/i18n";
 import { defineAdminPlugin } from "@openrin/plugin-kernel/admin";
 import MonitorOverviewWidget from "./admin/MonitorOverviewWidget.vue";
 
-const ADMIN_MONITOR_MESSAGES: Readonly<Record<string, Record<string, unknown>>> = {
+const ADMIN_MONITOR_MESSAGES = {
   en: {
     adminMonitors: {
       title: "Service Monitors",
@@ -50,7 +51,20 @@ const ADMIN_MONITOR_MESSAGES: Readonly<Record<string, Record<string, unknown>>> 
       avgLatency: "平均レイテンシ",
     },
   },
-};
+} as const;
+
+type MonitorBaseMessages = typeof ADMIN_MONITOR_MESSAGES.en;
+export type AssertMonitorLocaleParity = [
+  AssertExactDictionary<MonitorBaseMessages, (typeof ADMIN_MONITOR_MESSAGES)["zh-CN"]>,
+  AssertExactDictionary<MonitorBaseMessages, (typeof ADMIN_MONITOR_MESSAGES)["zh-TW"]>,
+  AssertExactDictionary<MonitorBaseMessages, (typeof ADMIN_MONITOR_MESSAGES)["ja"]>,
+];
+
+export type MonitorI18nKey = FlattenDictionaryKeys<MonitorBaseMessages>;
+
+declare module "@openrin/i18n" {
+  interface I18nKeyRegistry extends Record<MonitorI18nKey, true> {}
+}
 
 export const monitorsAdminPlugin = defineAdminPlugin({
   id: "monitors",
