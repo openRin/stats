@@ -1,47 +1,58 @@
 # Status Page & Badges
 
-The `status-page` plugin (package `@openrin/plugin-status-page`, directory `plugins/status-page`) is the public edge SSR presentation layer of OpenRin Stats. Built on Sync Micro-JSX (`@openrin/jsx`) and `@openrin/ui/ssr` without any client-side SPA framework, it renders the public status dashboard, incident history and detail timelines, a live-refreshing `/_live/` pulse bar (`status:pulse`), and dynamic SVG status badges.
+The `status-page` plugin (`@openrin/plugin-status-page`) is the public edge SSR presentation layer for OpenRin Stats. Without any client-side SPA framework, it renders the status dashboard, incident history and timelines, a 15-second live-refreshing pulse bar, and dynamic SVG status badges you can embed anywhere.
 
-## Purpose & Architecture
+## Public Routes & Overall Status Rollup
 
-### Directory Layout
+| Route | Purpose |
+| :--- | :--- |
+| `/` | Status overview: health banner, active incidents, grouped **30-bar uptime sparklines**, and up to 10 recently resolved incidents |
+| `/incidents`, `/incidents/:id` | List of the latest 50 incidents plus per-incident update timelines (`404` when not found) |
+| `/badge/:slug.svg` | Dynamic SVG badge matching monitor `slug` or numeric `id` (`public, max-age=60, s-maxage=120`) |
 
-```text
-plugins/status-page/
-├── rin.plugin.json               # Pure SSR plugin manifest (ssr + styles only)
-├── package.json
-└── src/
-    ├── ssr.tsx                   # SSR plugin entrypoint: nav items, 3 page definitions & 1 live fragment
-    ├── styles.less               # Banner, 30-bar sparkline, incident card & timeline styles
-    ├── lib/
-    │   ├── data.ts               # Read-only D1 loaders (overview, incident list/detail, badge data)
-    │   ├── badge.ts              # Dynamic SVG badge renderer (flat split / pill, dark / light)
-    │   ├── badge-text.ts         # CJK & proportional Latin width estimator, XML escaping, FNV-1a hash
-    │   ├── i18n.ts               # 4-locale UI dictionary (en, zh-CN, zh-TW, ja)
-    │   └── live-pulse.ts         # /_live/ live summary HTML renderer
-    ├── views/
-    │   ├── OverviewPage.tsx      # Public status dashboard view (/)
-    │   ├── IncidentsPages.tsx    # Incident history (/incidents) & detail timeline (/incidents/:id)
-    │   └── shared.tsx            # Status badge tone mapping & incident summary card
-    └── __tests__/
-        └── badge.test.ts         # Unit tests for SVG geometry, CJK width, escaping & variants
+### Overall Health Rollup Rules
+
+The top status banner evaluates health in this priority order:
+
+1. No enabled monitors and no active incidents → `empty` ("No Monitors Configured Yet"; links directly to `/admin/resources/monitors/targets` when embedded admin is enabled)
+2. Any enabled monitor is `down`, **or** any active incident has `severity === "critical"` → `outage` ("Active Service Outage")
+3. Any enabled monitor is `degraded`, **or** any active incident exists → `degraded` ("Partial System Degradation")
+4. Otherwise → `operational` ("All Systems Operational")
+
+> [!TIP]
+> Each monitor row shows `uptimePct`, optional latency (controlled by theme setting `showLatency`), a status badge, and a link to its SVG badge. Fewer than 30 samples right-align automatically with empty placeholder bars; hovering reveals status, latency, and UTC timestamp.
+
+## Embedding SVG Status Badges in READMEs
+
+The badge endpoint accepts two query parameters:
+
+| Query Param | Values | Default | Behavior |
+| :--- | :--- | :--- | :--- |
+| `style` | `flat` \| `pill` | `flat` | `flat` renders a two-tone split badge; `pill` renders a rounded pill badge |
+| `theme` | `dark` \| `light` | `dark` | Matches dark or light host backgrounds |
+
+```markdown
+<!-- Default split dark badge -->
+![Core API Status](https://status.example.com/badge/core-api.svg)
+
+<!-- Light pill badge -->
+![Core API Status](https://status.example.com/badge/core-api.svg?style=pill&theme=light)
+
+<!-- Dark pill badge -->
+![Core API Status](https://status.example.com/badge/core-api.svg?style=pill&theme=dark)
 ```
 
-### Page Rendering & Overall Status Rollup
+> [!NOTE]
+> Rounded latency (e.g., `114ms`) is appended only for `operational` and `degraded` states; it is intentionally omitted for `down` and `unknown`.
 
-All HTML pages wrap their content inside the active theme's `theme.Layout` (defaulting to `theme-status`), inheriting navigation, dark mode, locale links, and theme settings:
+## Live Pulse Bar
 
-- **Overall health classification (`fetchStatusOverview`)**:
-  1. No enabled monitors and no active incidents → `empty` ("No Monitors Configured Yet")
-  2. Any enabled monitor is `down`, **or** any active incident has `severity === "critical"` → `outage` ("Active Service Outage")
-  3. Any enabled monitor is `degraded`, **or** any active incident exists → `degraded` ("Partial System Degradation")
-  4. Otherwise → `operational` ("All Systems Operational")
-- **Grouped monitors & 30-bar sparkline**: Enabled monitors are grouped by `groupName`. Each row renders uptime (`uptimePct`), optional latency (controlled by `site.themeSettings.showLatency !== false`), a status badge, a link to `/badge/:slug.svg`, and a fixed 30-slot `.status-bars` grid right-aligned with empty bars (`data-state="empty"`) when fewer than 30 samples exist.
-- **Empty-state onboarding**: When no monitors exist and `site.embeddedAdminEnabled` is true, renders a direct button to `/admin/resources/monitors/targets`.
+The homepage banner embeds a `data-cf-live="status:pulse"` slot refreshed via `/_live/batch` (15-second cache), showing a localized live summary such as `1/1 operational · 0 active incident(s) · 08:15:30 UTC` based on URL locale prefix or `Accept-Language`.
 
-## Manifest & Capabilities
+<details>
+<summary>Developer Reference: Manifest, Read-Only Fallback, Badge Internals & Custom SSR Pages</summary>
 
-`plugins/status-page/rin.plugin.json`:
+### Manifest & Registrations (`plugins/status-page/rin.plugin.json`)
 
 ```json
 {
@@ -56,44 +67,28 @@ All HTML pages wrap their content inside the active theme's `theme.Layout` (defa
 }
 ```
 
-Because `status-page` is a pure SSR plugin (`defineSsrPlugin` with `inject: { required: ["ssr"] }`), it declares no `serverCapabilities`, no admin bundle, and no migrations.
+Pure SSR plugin (`inject: { required: ["ssr"] }`) with no `serverCapabilities`, no admin bundle, and no migrations.
 
-### Registered Navigation, SSR Pages & Live Fragment
-
-| Kind | ID / Route | Order / Priority | Mode / Caching | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| Nav item | `/` | `order: 0` | Localized | Primary status page link (`Status` / `服务状态` / `服務狀態` / `ステータス`) |
-| Nav item | `/incidents` | `order: 10` | Localized | Incident history link (`Incidents` / `故障历史` / `故障歷史` / `インシデント`) |
-| SSR page | `status-page:home` (`/`) | `priority: 10` | `mode: "status"` | Overall banner, active incidents, grouped 30-bar monitors, and up to 10 recently resolved incidents |
-| SSR page | `status-page:incidents` (`/incidents`, `/incidents/:id`) | `priority: 10` | `mode: "incidents"` | Up to 50 recent incidents, plus per-incident `status_incident_updates` timeline (`404` if missing) |
-| Raw SSR route | `status-page:badge` (`/badge/:slug.svg`) | `priority: 20` | `mode: "badge"`, `image/svg+xml; charset=utf-8`, `public, max-age=60, s-maxage=120` | Dynamic SVG badge matching monitor `slug` or numeric `id` (`404` if not found) |
-| Live fragment | `status:pulse` | `/_live/` on demand | `cacheable: true, maxAge: 15, trustedHtml: true` | Hydrates `data-cf-live="status:pulse"` with live operational counts, active incident count, and UTC time |
-
-## Read-Only Database Access & Graceful Fallback
-
-`status-page` **owns zero tables and defines no migrations**. Its loaders in `src/lib/data.ts` and `src/lib/live-pulse.ts` perform read-only queries against `status_monitors`, `status_checks`, `status_incidents`, and `status_incident_updates`.
-
-Every query goes through `safeAll` or catches `isMissingTableError(err)`, ensuring the public status page degrades cleanly without throwing `500` even if `incidents` is disabled or migrations have not been applied yet.
-
-## Dynamic SVG Badge Engine
-
-The route matches `/^\/badge\/([a-z0-9-]+)\.svg$/` and accepts two query parameters:
-
-| Query Param | Values | Default | Behavior |
+| Kind | ID / Route | Order / Priority | Mode / Caching |
 | :--- | :--- | :--- | :--- |
-| `style` | `flat` \| `pill` | `flat` | `flat` renders a two-tone split badge (`rx="6"`) with subtle gradients and sheen; `pill` renders a rounded pill (`rx="11.5"`) with a halo status dot |
-| `theme` | `dark` \| `light` | `dark` | Switches palette to fit dark or light host backgrounds |
+| Nav item | `/` | `order: 0` | Localized (`Status` / `服务状态` / `服務狀態` / `ステータス`) |
+| Nav item | `/incidents` | `order: 10` | Localized (`Incidents` / `故障历史` / `故障歷史` / `インシデント`) |
+| SSR page | `status-page:home` (`/`) | `priority: 10` | `mode: "status"` |
+| SSR page | `status-page:incidents` (`/incidents`, `/incidents/:id`) | `priority: 10` | `mode: "incidents"` |
+| Raw SSR route | `status-page:badge` (`/badge/:slug.svg`) | `priority: 20` | `mode: "badge"`, `image/svg+xml; charset=utf-8` |
+| Live fragment | `status:pulse` | `/_live/` on demand | `cacheable: true, maxAge: 15, trustedHtml: true` |
 
-Implementation highlights (`src/lib/badge.ts` & `src/lib/badge-text.ts`):
+### Read-Only Database Access & Graceful Fallback
 
-- **Accurate CJK & Latin typography**: Fixed height `24px`, font size `11.5px`. `measureBadgeTextWidth` models full-width CJK/Emoji code points alongside narrow/wide Latin characters so labels in English, Chinese, Japanese, or Korean never overflow or leave awkward padding.
-- **Collision-free `<defs>` IDs**: Uses an FNV-1a `shortHash` prefix for `<clipPath>` and `<linearGradient>` IDs so multiple inline badges on the same page never clash.
-- **Latency display rule**: Appends rounded latency (e.g., `114ms`) only for `operational` and `degraded` states; omits latency for `down` and `unknown`.
-- **Safe XML output**: Escapes XML metacharacters via `escapeXml` and truncates labels longer than 32 characters with an ellipsis (`…`).
+`status-page` **owns zero tables**. It reads `status_monitors`, `status_checks`, `status_incidents`, and `status_incident_updates` defensively, catching `isMissingTableError(err)` so the status page keeps rendering without `500` errors even if `incidents` is disabled or migrations have not run.
 
-## Live Pulse Fragment (`status:pulse`)
+### SVG Badge Engine Internals
 
-The homepage banner emits a progressive-enhancement slot:
+- **CJK & Latin typography**: Fixed height `24px`, font size `11.5px`. `measureBadgeTextWidth` models full-width CJK/Emoji and narrow/wide Latin characters so labels fit neatly without overflow.
+- **Collision-free `<defs>` IDs**: Uses an FNV-1a `shortHash` prefix for `<clipPath>` and `<linearGradient>` IDs so multiple inline badges on one page never clash.
+- **Safe XML output**: Escapes metacharacters with `escapeXml` and truncates labels beyond 32 chars with `…`.
+
+### Live Pulse Placeholder Markup
 
 ```html
 <div class="status-live-bar" data-cf-live="status:pulse">
@@ -102,26 +97,9 @@ The homepage banner emits a progressive-enhancement slot:
 </div>
 ```
 
-At runtime, `@openrin/edge-core/live` calls `/_live/batch` to refresh the fragment. `renderLivePulseFragment` detects the locale from the URL prefix (`/zh-cn`, `/zh-tw`, `/ja`) or `Accept-Language` header, counts enabled/down monitors and active incidents directly from D1, and returns a 15-second cached snippet such as `1/1 operational · 0 active incident(s) · 08:15:30 UTC`.
+### Adding a Sibling SSR Page (e.g., `/sla`)
 
-## Extension & Customization Examples
-
-### 1. Embedding Dynamic Status Badges
-
-```markdown
-<!-- Default split dark badge -->
-![Core API Status](https://status.example.com/badge/core-api.svg)
-
-<!-- Light pill badge -->
-![Core API Status](https://status.example.com/badge/core-api.svg?style=pill&theme=light)
-
-<!-- Dark pill badge -->
-![Core API Status](https://status.example.com/badge/core-api.svg?style=pill&theme=dark)
-```
-
-### 2. Adding a Sibling SSR Page (e.g., `/sla`)
-
-Register an additional SSR plugin in `rin.config.ts` to add extra public pages that reuse the active theme layout:
+Register an additional SSR plugin in `rin.config.ts` to reuse the active theme's `theme.Layout`:
 
 ```tsx
 /** @jsxImportSource @openrin/jsx */
@@ -169,6 +147,8 @@ export default defineSsrPlugin({
 });
 ```
 
-### 3. Styling & Compact Mode Hooks
+### Styling & Compact Mode Hooks
 
-All `.status-*` rules in `src/styles.less` consume semantic CSS variables (`--rin-surface`, `--rin-border`, `--rin-text`, `--rin-text-muted`, `--rin-radius-lg`) and respond to `html.theme-status.is-compact`, allowing any custom theme to restyle the status dashboard purely via design tokens.
+All `.status-*` rules in `src/styles.less` consume `--rin-surface`, `--rin-border`, `--rin-text`, `--rin-text-muted`, and `--rin-radius-lg`, and respond to `html.theme-status.is-compact`.
+
+</details>
