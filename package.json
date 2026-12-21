@@ -16,7 +16,7 @@
     "plugins:sync": "openrin sync",
     "plugins:sync:status": "openrin sync",
     "check": "turbo check && openrin check-i18n",
-    "lint": "biome check . && openrin check-styles",
+    "lint": "biome check . && openrin check-styles && openrin check-guards",
     "lint:fix": "biome check --write .",
     "test": "bun test plugins/ tests/",
     "db:migrate:local": "bun x wrangler d1 migrations apply DB --local --config wrangler.jsonc",

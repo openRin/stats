@@ -137,7 +137,7 @@ bun run dev
 | `bun run plugins:sync` | `openrin sync` | 重新扫描 `rin.config.ts` 并生成 `.rin/generated/*` |
 | `bun run build` | `openrin build` | 同步插件、构建 Admin SPA 与 Worker 产物到 `.rin/dist/` |
 | `bun run check` | `turbo check && openrin check-i18n` | 并行执行全仓 TypeScript 类型检查与多语言词条校验 |
-| `bun run lint` / `bun run lint:fix` | `biome check . && openrin check-styles` / `biome check --write .` | Biome 代码格式与静态规则检查、样式约束守卫（及自动修复） |
+| `bun run lint` / `bun run lint:fix` | `biome check . && openrin check-styles && openrin check-guards` / `biome check --write .` | Biome 代码格式与静态规则检查、样式与安全守卫（及自动修复） |
 | `bun run test` | `bun test plugins/ tests/` | 运行徽章单元测试与全链路状态页 E2E 测试 |
 | `bun run db:migrate:local` | `wrangler d1 migrations apply DB --local` | 向本地 D1 应用 `@openrin/db` 核心内核迁移 |
 | `bun run deploy` | `openrin deploy` | 构建、自动初始化/迁移 D1 与 Queue 并部署 Worker |

@@ -137,7 +137,7 @@ Workspace scripts defined in root `package.json`:
 | `bun run plugins:sync` | `openrin sync` | Re-scan `rin.config.ts` and regenerate `.rin/generated/*` |
 | `bun run build` | `openrin build` | Sync plugins, build Admin SPA, and build Worker bundle to `.rin/dist/` |
 | `bun run check` | `turbo check && openrin check-i18n` | Run TypeScript typechecking across workspaces and i18n parity checks |
-| `bun run lint` / `bun run lint:fix` | `biome check . && openrin check-styles` / `biome check --write .` | Run Biome formatting/lint rules and style guards (or auto-fix with Biome) |
+| `bun run lint` / `bun run lint:fix` | `biome check . && openrin check-styles && openrin check-guards` / `biome check --write .` | Run Biome formatting/lint rules, style guards, and code guardrails (or auto-fix with Biome) |
 | `bun run test` | `bun test plugins/ tests/` | Run SVG badge unit tests and the full status-profile E2E test suite |
 | `bun run db:migrate:local` | `wrangler d1 migrations apply DB --local` | Apply `@openrin/db` core migrations to the local D1 database |
 | `bun run deploy` | `openrin deploy` | Build, provision/migrate D1 & Queue, and deploy the Worker |
