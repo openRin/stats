@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { apiRequest, useAdminI18n } from "@openrin/admin-runtime";
-import { RinBadge, RinButton, RinCard, RinColumn, RinGrid, RinRow } from "@openrin/ui";
+import { RinButton, RinCard, RinColumn, RinGrid, RinRow } from "@openrin/ui";
 import { Activity, ArrowRight } from "lucide-vue-next";
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
@@ -86,25 +86,46 @@ onMounted(async () => {
           <span class="rin-text" data-size="xs" data-tone="muted">
             {{ t("adminMonitors.operational") }}
           </span>
-          <RinBadge tone="success">{{ counts.operational }} / {{ counts.total }}</RinBadge>
+          <span
+            class="rin-text kpi-value"
+            :class="counts.operational > 0 ? 'kpi-value--success' : 'kpi-value--muted'"
+            data-size="sm"
+            data-weight="semibold"
+          >
+            {{ counts.operational }} / {{ counts.total }}
+          </span>
         </RinColumn>
         <RinColumn :gap="1">
           <span class="rin-text" data-size="xs" data-tone="muted">
             {{ t("adminMonitors.degraded") }}
           </span>
-          <RinBadge :tone="counts.degraded > 0 ? 'warning' : 'muted'">{{ counts.degraded }}</RinBadge>
+          <span
+            class="rin-text kpi-value"
+            :class="counts.degraded > 0 ? 'kpi-value--warning' : 'kpi-value--muted'"
+            data-size="sm"
+            data-weight="semibold"
+          >
+            {{ counts.degraded }}
+          </span>
         </RinColumn>
         <RinColumn :gap="1">
           <span class="rin-text" data-size="xs" data-tone="muted">
             {{ t("adminMonitors.down") }}
           </span>
-          <RinBadge :tone="counts.down > 0 ? 'danger' : 'muted'">{{ counts.down }}</RinBadge>
+          <span
+            class="rin-text kpi-value"
+            :class="counts.down > 0 ? 'kpi-value--danger' : 'kpi-value--muted'"
+            data-size="sm"
+            data-weight="semibold"
+          >
+            {{ counts.down }}
+          </span>
         </RinColumn>
         <RinColumn :gap="1">
           <span class="rin-text" data-size="xs" data-tone="muted">
             {{ t("adminMonitors.avgLatency") }}
           </span>
-          <span class="rin-text" data-size="sm" data-weight="semibold">
+          <span class="rin-text kpi-value" data-size="sm" data-weight="semibold">
             {{ counts.avgLatency !== null ? `${counts.avgLatency} ms` : "—" }}
           </span>
         </RinColumn>
@@ -112,3 +133,26 @@ onMounted(async () => {
     </RinColumn>
   </RinCard>
 </template>
+
+<style scoped lang="less">
+.kpi-value {
+  font-variant-numeric: tabular-nums;
+  color: var(--rin-text);
+}
+
+.kpi-value--muted {
+  color: var(--rin-text-muted);
+}
+
+.kpi-value--success {
+  color: color-mix(in srgb, var(--rin-success) 70%, var(--rin-text));
+}
+
+.kpi-value--warning {
+  color: color-mix(in srgb, var(--rin-warning) 65%, var(--rin-text));
+}
+
+.kpi-value--danger {
+  color: color-mix(in srgb, var(--rin-danger) 85%, var(--rin-text));
+}
+</style>
