@@ -38,5 +38,5 @@ When fixing `#N`:
 - **Caching & D1 Consistency**: Use typed `@openrin/server/cache-scope` helpers (`setCacheScope`, `resourceCacheScope`, `skipD1Bookmark`) — never hardcode raw `X-Rin-Cache-Scope` / `X-Rin-Skip-D1-Bookmark` headers.
 - **Types & Data**: `strict: true`, avoid `any`. Validate inputs with `@openrin/contracts` (`v`/`validateJson`); query D1 via `@openrin/db` helpers.
 - **Workers & Free Tier**: Worker + D1 (`DB`) + Queue (`TASK_QUEUE`, `max_batch_size: 1`) are required (`waitUntil` is banned in production code). Never require KV/Images/R2. Use Workers-native APIs only; no Node-only APIs in Worker/plugin runtime code.
-- **HTML Safety**: All stored/rendered user HTML or SVG must pass `sanitizeRenderedHtml` (`@openrin/markdown/edge`).
+- **HTML & SVG Safety**: All stored/rendered user HTML must pass `sanitizeRenderedHtml` (`@openrin/markdown/edge`); all SVGs must pass `sanitizeSvg` (`@openrin/markdown/edge`).
 - **Docs Sync (Mandatory)**: Update bilingual docs in `docs/zh_CN/` and `docs/en_US/` whenever user-facing features, architecture, or plugin manifests change.

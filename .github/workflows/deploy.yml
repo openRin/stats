@@ -9,6 +9,9 @@ concurrency:
   group: deploy-rin-stats
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
     name: Deploy Edge Status (rin-stats)
