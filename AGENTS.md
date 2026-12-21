@@ -4,7 +4,7 @@ Edge Status & Alert Desk: Cloudflare Workers + D1, Workers-native micro-framewor
 
 ## Commands
 
-`bun run`: `dev` / `dev:status` (Worker), `dev:admin`, `build` / `build:status` (syncs plugins + admin + web), `plugins:sync` / `plugins:sync:status`, `check` (`turbo check && openrin check-i18n`), `lint` (`biome check . && openrin check-styles`), `lint:fix`, `test`, `db:migrate:local`, `deploy`.
+`bun run`: `dev` / `dev:status` (Worker), `dev:admin`, `build` / `build:status` (syncs plugins + admin + web), `plugins:sync` / `plugins:sync:status`, `check` (`turbo check && openrin check-i18n`), `lint` (`biome check . && openrin check-styles && openrin check-guards`), `lint:fix`, `test`, `db:migrate:local`, `deploy`.
 
 ## Acyclic DAG (strictly downward `@openrin/*`)
 
@@ -35,7 +35,7 @@ When fixing `#N`:
 - **Icons**: No hand-written `<svg>`. Use `lucide-vue-next` (`:size="N"`, not `width`/`height`) in Vue; `<Icon icon={...} />` (`@openrin/ui/ssr` + `lucide`) in SSR.
 - **Styling**: Pure `.less` (no Tailwind). Use host CSS vars (`var(--rin-*)`) directly — NEVER bare-`@import "@openrin/ui/styles/*.less"` in plugins/themes (enforced by `@openrin/cli` build guard). Left accent borders and rounded left-border accents are disallowed by `openrin check-styles` (run in `bun run lint`); non-rounded timelines/citations may opt out via `/* allow-left-border: <reason> */`.
 - **I18N**: Plugin-owned translations live inside each plugin (`src/i18n/` or `src/admin/locales/`) and load lazily via `admin.addLocaleLoader(...)` (or plugin public translator) — never leak plugin strings into core packages.
-- **Caching & D1 Consistency**: Use typed `@openrin/server/cache-scope` helpers (`setCacheScope`, `resourceCacheScope`, `skipD1Bookmark`) — never hardcode raw `X-Rin-Cache-Scope` / `X-Rin-Skip-D1-Bookmark` headers.
+- **Cache & Edge Guardrails (`openrin check-guards`)**: Run in `bun run lint`; enforces zero `waitUntil()`, zero Node-only/SQLite imports in Worker code, typed `@openrin/server/cache-scope` helpers, zero unexplained empty `catch {}`, zero `name="password"`, zero bare `@openrin/ui/styles/*.less` / Tailwind imports, and zero `.mjs` files. Suppressible rules require `// allow-guard:<rule>: <reason>`.
 - **Types & Data**: `strict: true`, avoid `any`. Validate inputs with `@openrin/contracts` (`v`/`validateJson`); query D1 via `@openrin/db` helpers.
 - **Workers & Free Tier**: Worker + D1 (`DB`) + Queue (`TASK_QUEUE`, `max_batch_size: 1`) are required (`waitUntil` is banned in production code). Never require KV/Images/R2. Use Workers-native APIs only; no Node-only APIs in Worker/plugin runtime code.
 - **HTML & SVG Safety**: All stored/rendered user HTML must pass `sanitizeRenderedHtml` (`@openrin/markdown/edge`); all SVGs must pass `sanitizeSvg` (`@openrin/markdown/edge`).
