@@ -8,7 +8,8 @@ import {
 } from "@openrin/edge-core";
 import type { AdminResourceSpec } from "@openrin/edge-core/resources";
 import type { SettingsService } from "@openrin/plugin-kernel/server";
-import type { ProbeOutcome } from "./probe.ts";
+import { AppError } from "@openrin/server/errors";
+import { type ProbeOutcome, validateMonitorUrl } from "./probe.ts";
 import {
   generateUniqueMonitorSlug,
   MONITOR_CREATE_COLS,
@@ -50,13 +51,23 @@ export function createMonitorResourceSpec(opts: {
         return { total: res.total, items: res.items.map(normalizeMonitorRow) };
       },
       async create(data) {
+        let validatedUrl: string;
+        try {
+          validatedUrl = validateMonitorUrl(String(data.url ?? "")).toString();
+        } catch (err) {
+          throw AppError.raw(
+            "BAD_REQUEST",
+            400,
+            err instanceof Error ? err.message : "Invalid monitor URL",
+          );
+        }
         const slug = await generateUniqueMonitorSlug(opts.rawDb, String(data.name ?? ""));
         const enabled = data.enabled === false || data.enabled === 0 ? 0 : 1;
         const row = await insertD1ResourceRow(
           edgeDb,
           "monitors",
           MONITOR_TABLE_SOURCE,
-          { ...data, slug, enabled },
+          { ...data, url: validatedUrl, slug, enabled },
           MONITOR_CREATE_COLS,
         );
         await opts.settingsSvc.bumpCacheEpoch();
@@ -64,6 +75,17 @@ export function createMonitorResourceSpec(opts: {
       },
       async update(id, data) {
         const nextData: Record<string, unknown> = { ...data };
+        if ("url" in nextData) {
+          try {
+            nextData.url = validateMonitorUrl(String(nextData.url ?? "")).toString();
+          } catch (err) {
+            throw AppError.raw(
+              "BAD_REQUEST",
+              400,
+              err instanceof Error ? err.message : "Invalid monitor URL",
+            );
+          }
+        }
         if ("enabled" in nextData) {
           nextData.enabled = nextData.enabled === false || nextData.enabled === 0 ? 0 : 1;
         }

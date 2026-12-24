@@ -444,6 +444,9 @@ describe("Profile 2 (status): Edge Status & Alert Desk E2E", () => {
 
       // 5. Recovery probe -> auto-resolves incident -> delivers incident.resolved
       probeShouldFail = false;
+      sqlite.run("UPDATE status_monitors SET last_checked_at = ? WHERE slug = 'core-api'", [
+        new Date(Date.now() - 120_000).toISOString(),
+      ]);
       await handleScheduled(
         {} as ScheduledController,
         env,

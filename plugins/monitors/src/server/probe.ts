@@ -1,4 +1,26 @@
 import type { RinD1Database } from "@openrin/contracts";
+import { isBlockedRemoteHost } from "@openrin/server/utils";
+
+const MAX_PROBE_REDIRECTS = 3;
+
+export function validateMonitorUrl(rawUrl: string): URL {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    throw new Error("Invalid monitor URL");
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error(`Disallowed monitor URL protocol: ${parsed.protocol}`);
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error("Monitor URL must not contain credentials");
+  }
+  if (isBlockedRemoteHost(parsed.hostname)) {
+    throw new Error(`Blocked monitor host: ${parsed.hostname}`);
+  }
+  return parsed;
+}
 
 export type MonitorStatus = "unknown" | "operational" | "degraded" | "down";
 
@@ -49,12 +71,36 @@ export async function executeMonitorProbe(
   let currentStatus: MonitorStatus = "down";
 
   try {
-    const res = await fetchImpl(monitor.url, {
-      method,
-      redirect: "follow",
-      signal: AbortSignal.timeout(timeoutMs),
-      headers: { "User-Agent": "Rin-Edge-Status/1.0" },
-    });
+    const deadline = t0 + timeoutMs;
+    let currentUrl = validateMonitorUrl(monitor.url).toString();
+    let res: Response | null = null;
+    for (let redirects = 0; redirects <= MAX_PROBE_REDIRECTS; redirects += 1) {
+      const remainingMs = Math.max(100, deadline - Date.now());
+      const hopRes = await fetchImpl(currentUrl, {
+        method,
+        redirect: "manual",
+        signal: AbortSignal.timeout(remainingMs),
+        headers: { "User-Agent": "Rin-Edge-Status/1.0" },
+      });
+      if (hopRes.status >= 300 && hopRes.status < 400) {
+        const location = hopRes.headers.get("location");
+        await hopRes.body?.cancel().catch(() => {});
+        if (!location) {
+          throw new Error(`Redirect (${hopRes.status}) missing location header`);
+        }
+        if (redirects >= MAX_PROBE_REDIRECTS) {
+          throw new Error(`Too many redirects (max ${MAX_PROBE_REDIRECTS})`);
+        }
+        const nextUrl = new URL(location, currentUrl).toString();
+        currentUrl = validateMonitorUrl(nextUrl).toString();
+        continue;
+      }
+      res = hopRes;
+      break;
+    }
+    if (!res) {
+      throw new Error(`Too many redirects (max ${MAX_PROBE_REDIRECTS})`);
+    }
     await res.body?.cancel().catch(() => {});
     statusCode = res.status;
     const elapsed = Math.max(1, Date.now() - t0);

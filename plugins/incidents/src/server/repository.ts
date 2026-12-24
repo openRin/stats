@@ -14,6 +14,14 @@ export interface IncidentRow {
   resolved_at: string | null;
 }
 
+export type PublicIncidentRow = Omit<IncidentRow, "reporter_email"> & {
+  created_at?: string;
+  updated_at?: string;
+};
+
+export const PUBLIC_INCIDENT_COLUMNS =
+  "id, title, severity, status, source, monitor_slug, summary, started_at, resolved_at, created_at, updated_at";
+
 export const INCIDENT_TABLE_SOURCE: D1ResourceSourceConfig = {
   kind: "d1-table",
   table: "status_incidents",
