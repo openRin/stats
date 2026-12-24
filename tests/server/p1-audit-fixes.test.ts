@@ -9,7 +9,7 @@ import { defineServerPlugin } from "@openrin/plugin-kernel/server";
 import mcpPlugin from "@openrin/plugin-mcp/server";
 import { createApiApp, type RegisteredServerPluginEntry, type RinEnv } from "@openrin/server";
 import { hashPassword } from "@openrin/server/crypto";
-import { handleQueue, handleScheduled } from "@openrin/server/runtime";
+import { handleScheduled } from "@openrin/server/runtime";
 import incidentsPlugin, { INCIDENTS_MIGRATIONS } from "../../plugins/incidents/src/server.ts";
 import {
   executeMonitorProbe,
@@ -455,7 +455,7 @@ describe("P1 fix 3: interval_sec due filtering & bumpCacheEpoch only on status c
   });
 
   test("bumpCacheEpoch is only called when outcome.changed is true (queued and non-queued)", async () => {
-    const { sqlite, db, env, queued } = await createTestEnv({ withQueue: true });
+    const { sqlite, db, env } = await createTestEnv({ withQueue: true });
     const staleIso = new Date(Date.now() - 120_000).toISOString();
     sqlite.run(
       "INSERT INTO status_monitors (id, slug, name, url, interval_sec, enabled, status, last_checked_at) VALUES (1, 'steady', 'Steady', 'https://example.com/steady', 60, 1, 'operational', ?)",
@@ -464,61 +464,56 @@ describe("P1 fix 3: interval_sec due filtering & bumpCacheEpoch only on status c
 
     const origFetch = globalThis.fetch;
     let statusToReturn = 200;
-    globalThis.fetch = (async () =>
-      new Response("ok", { status: statusToReturn })) as unknown as typeof fetch;
+    let fetchCalls = 0;
+    globalThis.fetch = (async () => {
+      fetchCalls += 1;
+      return new Response(statusToReturn === 200 ? "ok" : "fail", { status: statusToReturn });
+    }) as unknown as typeof fetch;
 
     try {
-      const readEpoch = () =>
-        (
-          sqlite
-            .prepare("SELECT value_json FROM site_settings WHERE key = 'cache.epoch'")
-            .get() as { value_json: string }
-        ).value_json;
+      // Queued path via kernel directly (isolates plugin's own bumpCacheEpoch calls
+      // from runtime handleQueue write-provenance invalidation on newer SDK versions)
+      const qKernel = createKernel();
+      let queueHandler:
+        | ((data: Record<string, unknown>, taskCtx: { db: unknown }) => Promise<void>)
+        | undefined;
+      let qBumpCount = 0;
+      qKernel.provide("router", { route: () => () => {} });
+      qKernel.provide("db", { raw: db });
+      qKernel.provide("settings", {
+        bumpCacheEpoch: async () => {
+          qBumpCount += 1;
+        },
+      });
+      qKernel.provide("queue", {
+        enqueue: async () => {},
+        register: (
+          name: string,
+          fn: (data: Record<string, unknown>, taskCtx: { db: unknown }) => Promise<void>,
+        ) => {
+          if (name === "monitors:probe") queueHandler = fn;
+          return () => {};
+        },
+      });
+      const qReconciler = new PluginReconciler(qKernel);
+      qReconciler.register({
+        id: "monitors",
+        defaultEnabled: true,
+        load: () => monitorsPlugin,
+      });
+      await qReconciler.reconcile({ monitors: true });
 
-      const epochStart = readEpoch();
+      // Queued path: unchanged status (operational -> operational) -> zero bumps
+      statusToReturn = 200;
+      await queueHandler!({ monitorId: 1 }, { db });
+      expect(fetchCalls).toBe(1);
+      expect(qBumpCount).toBe(0);
 
-      // Queued path: unchanged status -> no epoch bump
-      await handleScheduled({} as ScheduledController, env, {} as ExecutionContext, PLUGINS);
-      expect(queued).toHaveLength(1);
-      await handleQueue(
-        {
-          messages: queued.splice(0).map((body, idx) => ({
-            id: `m-${idx}`,
-            timestamp: new Date(),
-            body,
-            attempts: 1,
-            ack() {},
-            retry() {},
-          })),
-        } as unknown as MessageBatch<unknown>,
-        env,
-        {} as ExecutionContext,
-        PLUGINS,
-      );
-      expect(readEpoch()).toBe(epochStart);
-
-      // Queued path: changed status -> epoch bumped
+      // Queued path: changed status (operational -> down) -> 1 bump
       statusToReturn = 503;
-      sqlite.run("UPDATE status_monitors SET last_checked_at = ? WHERE id = 1", [staleIso]);
-      await handleScheduled({} as ScheduledController, env, {} as ExecutionContext, PLUGINS);
-      expect(queued).toHaveLength(1);
-      await handleQueue(
-        {
-          messages: queued.splice(0).map((body, idx) => ({
-            id: `m-${idx}`,
-            timestamp: new Date(),
-            body,
-            attempts: 1,
-            ack() {},
-            retry() {},
-          })),
-        } as unknown as MessageBatch<unknown>,
-        env,
-        {} as ExecutionContext,
-        PLUGINS,
-      );
-      const epochAfterChange = readEpoch();
-      expect(Number(epochAfterChange)).toBeGreaterThan(Number(epochStart));
+      await queueHandler!({ monitorId: 1 }, { db });
+      expect(fetchCalls).toBe(2);
+      expect(qBumpCount).toBe(1);
 
       // Non-queued path via kernel directly
       const kernel = createKernel();
@@ -551,29 +546,21 @@ describe("P1 fix 3: interval_sec due filtering & bumpCacheEpoch only on status c
       await reconciler.reconcile({ monitors: true });
 
       // Non-due tick: zero fetches & zero bumps
-      let fetchCalls = 0;
-      globalThis.fetch = (async () => {
-        fetchCalls += 1;
-        return new Response("fail", { status: 503 });
-      }) as unknown as typeof fetch;
       await cronFn!({ db, env, execCtx: {} });
-      expect(fetchCalls).toBe(0);
+      expect(fetchCalls).toBe(2);
       expect(bumpCount).toBe(0);
 
       // Due tick, unchanged status (still down): 1 fetch, zero bumps
       sqlite.run("UPDATE status_monitors SET last_checked_at = ? WHERE id = 1", [staleIso]);
       await cronFn!({ db, env, execCtx: {} });
-      expect(fetchCalls).toBe(1);
+      expect(fetchCalls).toBe(3);
       expect(bumpCount).toBe(0);
 
       // Due tick, changed status (down -> operational): 1 fetch, 1 bump
-      globalThis.fetch = (async () => {
-        fetchCalls += 1;
-        return new Response("ok", { status: 200 });
-      }) as unknown as typeof fetch;
+      statusToReturn = 200;
       sqlite.run("UPDATE status_monitors SET last_checked_at = ? WHERE id = 1", [staleIso]);
       await cronFn!({ db, env, execCtx: {} });
-      expect(fetchCalls).toBe(2);
+      expect(fetchCalls).toBe(4);
       expect(bumpCount).toBe(1);
     } finally {
       globalThis.fetch = origFetch;
