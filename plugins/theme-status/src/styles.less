@@ -5,7 +5,9 @@ html.theme-status {
   --status-border: rgba(15, 23, 42, 0.08);
   --status-text: #0f172a;
   --status-text-muted: #64748b;
-  --status-accent: #10b981;
+  --status-accent: #047857;
+  --status-accent-fg: #ffffff;
+  --status-danger: #b91c1c;
   --status-container: 60rem;
   --rin-bg: var(--status-bg);
   --rin-surface: var(--status-surface);
@@ -14,6 +16,7 @@ html.theme-status {
   --rin-text: var(--status-text);
   --rin-text-muted: var(--status-text-muted);
   --rin-accent: var(--status-accent);
+  --rin-danger: var(--status-danger);
 }
 
 html.theme-status.dark {
@@ -24,6 +27,8 @@ html.theme-status.dark {
   --status-text: #f8fafc;
   --status-text-muted: #94a3b8;
   --status-accent: #34d399;
+  --status-accent-fg: #052e16;
+  --status-danger: #fca5a5;
 }
 
 body.status-theme-body {
@@ -197,7 +202,7 @@ html.theme-status.is-compact .status-main {
   padding: 0.5rem 1rem;
   border-radius: 999px;
   background: var(--status-accent);
-  color: #ffffff;
+  color: var(--status-accent-fg, #ffffff);
   font-size: 0.875rem;
   font-weight: 600;
   text-decoration: none;

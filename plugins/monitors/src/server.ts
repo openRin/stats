@@ -10,6 +10,19 @@ import { createPublicMonitorRoutes } from "./server/routes-public.ts";
 
 export { MONITORS_MIGRATIONS };
 
+export function isMonitorDue(
+  monitor: Pick<MonitorRow, "interval_sec" | "last_checked_at">,
+  nowMs = Date.now(),
+): boolean {
+  if (!monitor.last_checked_at) return true;
+  const lastCheckedMs = Date.parse(monitor.last_checked_at);
+  if (!Number.isFinite(lastCheckedMs)) return true;
+  const rawInterval = Number(monitor.interval_sec);
+  const intervalSec =
+    Number.isFinite(rawInterval) && rawInterval > 0 ? Math.max(60, rawInterval) : 60;
+  return nowMs - lastCheckedMs >= intervalSec * 1000;
+}
+
 export interface MonitorsServiceApi {
   probeMonitor(idOrSlug: string | number): Promise<ProbeOutcome | null>;
 }
@@ -81,8 +94,10 @@ export const monitorsServerPlugin = defineServerPlugin({
         .first<MonitorRow>();
       if (!row) return null;
       const outcome = await executeMonitorProbe(targetDb, row);
-      await settingsSvc.bumpCacheEpoch();
-      await emitStatusChange(outcome, row.url);
+      if (outcome.changed) {
+        await settingsSvc.bumpCacheEpoch();
+        await emitStatusChange(outcome, row.url);
+      }
       return outcome;
     };
 
@@ -121,10 +136,12 @@ export const monitorsServerPlugin = defineServerPlugin({
       const queue = ctx.service("queue");
       cCtx.onDispose(
         cron.register("monitors:schedule", async ({ db, env, execCtx }) => {
+          const nowMs = Date.now();
           const res = await db
             .prepare("SELECT * FROM status_monitors WHERE enabled = 1 ORDER BY id ASC")
             .all<MonitorRow>();
           for (const monitor of res.results ?? []) {
+            if (!isMonitorDue(monitor, nowMs)) continue;
             if (queue) {
               await queue.enqueue(env, execCtx, {
                 type: "monitors:probe",
@@ -154,8 +171,10 @@ export const monitorsServerPlugin = defineServerPlugin({
             .first<MonitorRow>();
           if (!row?.enabled) return;
           const outcome = await executeMonitorProbe(taskCtx.db, row);
-          await settingsSvc.bumpCacheEpoch();
-          await emitStatusChange(outcome, row.url);
+          if (outcome.changed) {
+            await settingsSvc.bumpCacheEpoch();
+            await emitStatusChange(outcome, row.url);
+          }
         }),
       );
       qCtx.onDispose(

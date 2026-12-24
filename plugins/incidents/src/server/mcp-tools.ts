@@ -1,6 +1,11 @@
 import type { RinD1Database } from "@openrin/contracts";
 import type { SettingsService } from "@openrin/plugin-kernel/server";
-import { type IncidentRow, openIncident, resolveIncidentById } from "./repository.ts";
+import {
+  type IncidentRow,
+  openIncident,
+  PUBLIC_INCIDENT_COLUMNS,
+  resolveIncidentById,
+} from "./repository.ts";
 
 interface McpRegistryLike {
   registerTool: (tool: {
@@ -33,7 +38,9 @@ export function registerIncidentMcpTools(opts: {
       mutating: false,
       async execute(_args, execCtx) {
         const res = await execCtx.rawDb
-          .prepare("SELECT * FROM status_incidents ORDER BY started_at DESC, id DESC LIMIT 50")
+          .prepare(
+            `SELECT ${PUBLIC_INCIDENT_COLUMNS} FROM status_incidents ORDER BY started_at DESC, id DESC LIMIT 50`,
+          )
           .all();
         return { data: { items: res.results ?? [] } };
       },
