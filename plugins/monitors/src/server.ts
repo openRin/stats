@@ -1,3 +1,4 @@
+import { isMissingTableError } from "@openrin/core";
 import { chunkArray } from "@openrin/db";
 import type { ResourceRuntimeService } from "@openrin/edge-core/resources";
 import { defineServerPlugin } from "@openrin/plugin-kernel/server";
@@ -9,6 +10,13 @@ import { createMonitorResourceSpec } from "./server/resource.ts";
 import { createPublicMonitorRoutes } from "./server/routes-public.ts";
 
 export { MONITORS_MIGRATIONS };
+
+export function isD1ReadOnlyOrQuotaError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /read-?only|SQLITE_READONLY|database or disk is full|SQLITE_FULL|D1.*(?:quota|limit|exceeded|full)|(?:daily|storage|row|write).*(?:quota|limit)|exceeded.*(?:quota|limit|writes?|reads?|rows?)/i.test(
+    msg,
+  );
+}
 
 export function isMonitorDue(
   monitor: Pick<MonitorRow, "interval_sec" | "last_checked_at">,
@@ -137,22 +145,47 @@ export const monitorsServerPlugin = defineServerPlugin({
       cCtx.onDispose(
         cron.register("monitors:schedule", async ({ db, env, execCtx }) => {
           const nowMs = Date.now();
-          const res = await db
-            .prepare("SELECT * FROM status_monitors WHERE enabled = 1 ORDER BY id ASC")
-            .all<MonitorRow>();
-          for (const monitor of res.results ?? []) {
+          let monitors: MonitorRow[];
+          try {
+            const res = await db
+              .prepare("SELECT * FROM status_monitors WHERE enabled = 1 ORDER BY id ASC")
+              .all<MonitorRow>();
+            monitors = res.results ?? [];
+          } catch (err) {
+            if (isMissingTableError(err)) return;
+            if (isD1ReadOnlyOrQuotaError(err)) {
+              console.warn(
+                "[monitors:schedule] Skipping cron tick due to D1 read-only/quota:",
+                err,
+              );
+              return;
+            }
+            throw err;
+          }
+          for (const monitor of monitors) {
             if (!isMonitorDue(monitor, nowMs)) continue;
-            if (queue) {
-              await queue.enqueue(env, execCtx, {
-                type: "monitors:probe",
-                data: { monitorId: monitor.id },
-              });
-            } else {
-              const outcome = await executeMonitorProbe(db, monitor);
-              if (outcome.changed) {
-                await settingsSvc.bumpCacheEpoch();
-                await emitStatusChange(outcome, monitor.url);
+            try {
+              if (queue) {
+                await queue.enqueue(env, execCtx, {
+                  type: "monitors:probe",
+                  data: { monitorId: monitor.id },
+                });
+              } else {
+                const outcome = await executeMonitorProbe(db, monitor);
+                if (outcome.changed) {
+                  await settingsSvc.bumpCacheEpoch();
+                  await emitStatusChange(outcome, monitor.url);
+                }
               }
+            } catch (err) {
+              if (isD1ReadOnlyOrQuotaError(err)) {
+                console.warn(
+                  "[monitors:schedule] Stopping cron tick due to D1 read-only/quota:",
+                  err,
+                );
+                return;
+              }
+              throw err;
             }
           }
         }),
