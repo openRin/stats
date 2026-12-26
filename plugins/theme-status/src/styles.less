@@ -72,6 +72,12 @@ html.theme-status.is-compact .status-topbar-inner {
   gap: 0.625rem;
   color: inherit;
   text-decoration: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--status-accent, #047857);
+    outline-offset: 3px;
+    border-radius: 0.4375rem;
+  }
 }
 
 .status-brand-logo {
@@ -125,6 +131,11 @@ html.theme-status.is-compact .status-topbar-inner {
   &[aria-current="page"] {
     background: var(--status-surface-muted);
     color: var(--status-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--status-accent, #047857);
+    outline-offset: 2px;
   }
 }
 
@@ -206,4 +217,15 @@ html.theme-status.is-compact .status-main {
   font-size: 0.875rem;
   font-weight: 600;
   text-decoration: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--status-accent, #047857);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-nav-link {
+    transition: none;
+  }
 }

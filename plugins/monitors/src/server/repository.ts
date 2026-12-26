@@ -79,8 +79,20 @@ export function normalizeMonitorRow(row: Record<string, unknown>): Record<string
   };
 }
 
+type PublicMonitorRow = Pick<
+  MonitorRow,
+  | "id"
+  | "slug"
+  | "name"
+  | "group_name"
+  | "status"
+  | "last_latency_ms"
+  | "last_status_code"
+  | "last_checked_at"
+>;
+
 export async function listPublicMonitors(db: RinD1Database) {
-  let monitors: MonitorRow[];
+  let monitors: PublicMonitorRow[];
   let checksResults: Array<{
     monitor_id: number;
     status: string;
@@ -90,9 +102,9 @@ export async function listPublicMonitors(db: RinD1Database) {
   try {
     const monitorsRes = await db
       .prepare(
-        "SELECT id, slug, name, url, method, expected_status, timeout_ms, interval_sec, group_name, enabled, status, last_latency_ms, last_status_code, last_error, last_checked_at FROM status_monitors WHERE enabled = 1 ORDER BY group_name ASC, id ASC",
+        "SELECT id, slug, name, group_name, status, last_latency_ms, last_status_code, last_checked_at FROM status_monitors WHERE enabled = 1 ORDER BY group_name ASC, id ASC",
       )
-      .all<MonitorRow>();
+      .all<PublicMonitorRow>();
     monitors = monitorsRes.results ?? [];
     const checksRes =
       monitors.length > 0
@@ -125,7 +137,14 @@ export async function listPublicMonitors(db: RinD1Database) {
     const okCount = recent.filter((c) => c.status !== "down").length;
     const uptimePct = recent.length > 0 ? Math.round((okCount / recent.length) * 1000) / 10 : 100;
     return {
-      ...m,
+      id: m.id,
+      slug: m.slug,
+      name: m.name,
+      group_name: m.group_name,
+      status: m.status,
+      last_latency_ms: m.last_latency_ms,
+      last_status_code: m.last_status_code,
+      last_checked_at: m.last_checked_at,
       uptimePct,
       recentChecks: recent,
     };

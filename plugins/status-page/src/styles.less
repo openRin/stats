@@ -150,6 +150,12 @@ html.theme-status.is-compact .status-shell {
   text-decoration: underline;
 }
 
+.status-incident-link:focus-visible {
+  outline: 2px solid var(--rin-accent, #047857);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
 .status-timeline {
   display: flex;
   flex-direction: column;
@@ -173,6 +179,12 @@ html.theme-status.is-compact .status-shell {
 
 .status-badge-link:hover {
   text-decoration: underline;
+}
+
+.status-badge-link:focus-visible {
+  outline: 2px solid var(--rin-accent, #047857);
+  outline-offset: 2px;
+  border-radius: 3px;
 }
 
 .status-badge-danger {
@@ -201,6 +213,12 @@ html.dark .status-badge-danger {
   text-decoration: underline;
 }
 
+.status-back-link:focus-visible {
+  outline: 2px solid var(--rin-accent, #047857);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
 .status-empty-card {
   padding: 2rem 1.5rem;
   border-radius: var(--rin-radius-lg, 12px);
@@ -217,5 +235,11 @@ html.dark .status-badge-danger {
   .status-bars {
     gap: 2px;
     height: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-bar {
+    transition: none;
   }
 }
