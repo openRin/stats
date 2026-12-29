@@ -3,20 +3,14 @@ import { chunkArray } from "@openrin/db";
 import type { ResourceRuntimeService } from "@openrin/edge-core/resources";
 import { defineServerPlugin } from "@openrin/plugin-kernel/server";
 import { MONITORS_MIGRATIONS } from "./migrations.ts";
+import { isD1ReadOnlyOrQuotaError, runQueueTaskWithD1QuotaAck } from "./server/d1-errors.ts";
 import { MONITOR_NOTIFICATION_EVENTS } from "./server/events.ts";
 import { executeMonitorProbe, type MonitorRow, type ProbeOutcome } from "./server/probe.ts";
 import { listPublicMonitors } from "./server/repository.ts";
 import { createMonitorResourceSpec } from "./server/resource.ts";
 import { createPublicMonitorRoutes } from "./server/routes-public.ts";
 
-export { MONITORS_MIGRATIONS };
-
-export function isD1ReadOnlyOrQuotaError(err: unknown): boolean {
-  const msg = err instanceof Error ? err.message : String(err);
-  return /read-?only|SQLITE_READONLY|database or disk is full|SQLITE_FULL|D1.*(?:quota|limit|exceeded|full)|(?:daily|storage|row|write).*(?:quota|limit)|exceeded.*(?:quota|limit|writes?|reads?|rows?)/i.test(
-    msg,
-  );
-}
+export { isD1ReadOnlyOrQuotaError, MONITORS_MIGRATIONS };
 
 export function isMonitorDue(
   monitor: Pick<MonitorRow, "interval_sec" | "last_checked_at">,
@@ -195,32 +189,36 @@ export const monitorsServerPlugin = defineServerPlugin({
     ctx.inject(["queue"], (qCtx) => {
       const queue = qCtx.require("queue");
       qCtx.onDispose(
-        queue.register("monitors:probe", async (data, taskCtx) => {
-          const monitorId = Number(data.monitorId);
-          if (!Number.isInteger(monitorId) || monitorId <= 0) return;
-          const row = await taskCtx.db
-            .prepare("SELECT * FROM status_monitors WHERE id = ? LIMIT 1")
-            .bind(monitorId)
-            .first<MonitorRow>();
-          if (!row?.enabled) return;
-          const outcome = await executeMonitorProbe(taskCtx.db, row);
-          if (outcome.changed) {
-            await settingsSvc.bumpCacheEpoch();
-            await emitStatusChange(outcome, row.url);
-          }
-        }),
+        queue.register("monitors:probe", (data, taskCtx) =>
+          runQueueTaskWithD1QuotaAck("monitors:probe", async () => {
+            const monitorId = Number(data.monitorId);
+            if (!Number.isInteger(monitorId) || monitorId <= 0) return;
+            const row = await taskCtx.db
+              .prepare("SELECT * FROM status_monitors WHERE id = ? LIMIT 1")
+              .bind(monitorId)
+              .first<MonitorRow>();
+            if (!row?.enabled) return;
+            const outcome = await executeMonitorProbe(taskCtx.db, row);
+            if (outcome.changed) {
+              await settingsSvc.bumpCacheEpoch();
+              await emitStatusChange(outcome, row.url);
+            }
+          }),
+        ),
       );
       qCtx.onDispose(
-        queue.register("monitors:probe-batch", async (data, taskCtx) => {
-          const rawIds = Array.isArray(data.ids) ? data.ids : [];
-          const ids = [...new Set(rawIds.map((id) => String(id).trim()).filter(Boolean))].slice(
-            0,
-            10,
-          );
-          for (const id of ids) {
-            await probeByIdOrSlug(id, taskCtx.db);
-          }
-        }),
+        queue.register("monitors:probe-batch", (data, taskCtx) =>
+          runQueueTaskWithD1QuotaAck("monitors:probe-batch", async () => {
+            const rawIds = Array.isArray(data.ids) ? data.ids : [];
+            const ids = [...new Set(rawIds.map((id) => String(id).trim()).filter(Boolean))].slice(
+              0,
+              10,
+            );
+            for (const id of ids) {
+              await probeByIdOrSlug(id, taskCtx.db);
+            }
+          }),
+        ),
       );
     });
 

@@ -198,7 +198,7 @@ describe("GET /v1/monitors public projection", () => {
 });
 
 describe("monitors:schedule cron resilience", () => {
-  test("isD1ReadOnlyOrQuotaError matches D1 read-only/quota errors only", () => {
+  test("isD1ReadOnlyOrQuotaError matches direct and .cause-wrapped D1 read-only/quota errors only", () => {
     expect(isD1ReadOnlyOrQuotaError(new Error("attempt to write a readonly database"))).toBe(true);
     expect(isD1ReadOnlyOrQuotaError(new Error("SQLITE_READONLY"))).toBe(true);
     expect(
@@ -210,10 +210,50 @@ describe("monitors:schedule cron resilience", () => {
     expect(isD1ReadOnlyOrQuotaError(new Error("database or disk is full"))).toBe(true);
     expect(isD1ReadOnlyOrQuotaError(new Error("SQLITE_FULL"))).toBe(true);
 
+    // .cause chains (single-level, multi-level, string cause, plain object cause)
+    expect(
+      isD1ReadOnlyOrQuotaError(
+        new Error("D1 query failed", { cause: new Error("SQLITE_READONLY") }),
+      ),
+    ).toBe(true);
+    expect(
+      isD1ReadOnlyOrQuotaError(
+        new Error("Outer wrapper", {
+          cause: new Error("Middle wrapper", {
+            cause: new Error("D1_ERROR: Your account has exceeded its daily row write limit"),
+          }),
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isD1ReadOnlyOrQuotaError(
+        new Error("Query failed", { cause: "attempt to write a readonly database" }),
+      ),
+    ).toBe(true);
+    expect(
+      isD1ReadOnlyOrQuotaError({
+        message: "Wrapped failure",
+        cause: { message: "D1_ERROR: row write quota exceeded" },
+      }),
+    ).toBe(true);
+
+    // Circular .cause must terminate safely
+    const circular: Error & { cause?: unknown } = new Error("Transient failure");
+    circular.cause = circular;
+    expect(isD1ReadOnlyOrQuotaError(circular)).toBe(false);
+
+    // Null/undefined and unrelated/transient errors must not match
+    expect(isD1ReadOnlyOrQuotaError(null)).toBe(false);
+    expect(isD1ReadOnlyOrQuotaError(undefined)).toBe(false);
     expect(isD1ReadOnlyOrQuotaError(new Error("no such table: status_monitors"))).toBe(false);
     expect(isD1ReadOnlyOrQuotaError(new Error("Unexpected syntax error near SELECT"))).toBe(false);
     expect(
       isD1ReadOnlyOrQuotaError(new Error("TypeError: Cannot read properties of undefined")),
+    ).toBe(false);
+    expect(
+      isD1ReadOnlyOrQuotaError(
+        new Error("D1 query failed", { cause: new Error("SQLITE_BUSY: database is locked") }),
+      ),
     ).toBe(false);
   });
 

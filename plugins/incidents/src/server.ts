@@ -1,6 +1,7 @@
 import { chunkArray } from "@openrin/db";
 import type { ResourceRuntimeService } from "@openrin/edge-core/resources";
 import { defineServerPlugin } from "@openrin/plugin-kernel/server";
+import { runQueueTaskWithD1QuotaAck } from "../../monitors/src/server/d1-errors.ts";
 import { INCIDENTS_MIGRATIONS } from "./migrations.ts";
 import { parseInboundAlertEmail } from "./server/email-parser.ts";
 import { INCIDENT_NOTIFICATION_EVENTS } from "./server/events.ts";
@@ -164,30 +165,32 @@ export const incidentsServerPlugin = defineServerPlugin({
     ctx.inject(["queue"], (qCtx) => {
       const queue = qCtx.require("queue");
       qCtx.onDispose(
-        queue.register("incidents:resolve-batch", async (data, taskCtx) => {
-          const rawIds = Array.isArray(data.ids) ? data.ids : [];
-          const ids = [
-            ...new Set(
-              rawIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0),
-            ),
-          ].slice(0, 20);
-          if (ids.length === 0) return;
-          let resolvedAny = false;
-          for (const id of ids) {
-            const res = await resolveIncidentById(
-              taskCtx.db,
-              id,
-              "Marked resolved from admin console.",
-            );
-            if (res) {
-              resolvedAny = true;
-              await emitIncidentResolved(res);
+        queue.register("incidents:resolve-batch", (data, taskCtx) =>
+          runQueueTaskWithD1QuotaAck("incidents:resolve-batch", async () => {
+            const rawIds = Array.isArray(data.ids) ? data.ids : [];
+            const ids = [
+              ...new Set(
+                rawIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0),
+              ),
+            ].slice(0, 20);
+            if (ids.length === 0) return;
+            let resolvedAny = false;
+            for (const id of ids) {
+              const res = await resolveIncidentById(
+                taskCtx.db,
+                id,
+                "Marked resolved from admin console.",
+              );
+              if (res) {
+                resolvedAny = true;
+                await emitIncidentResolved(res);
+              }
             }
-          }
-          if (resolvedAny) {
-            await settingsSvc.bumpCacheEpoch();
-          }
-        }),
+            if (resolvedAny) {
+              await settingsSvc.bumpCacheEpoch();
+            }
+          }),
+        ),
       );
     });
 
