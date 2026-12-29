@@ -106,13 +106,15 @@ export const monitorsServerPlugin = defineServerPlugin({
     const enqueueProbeBatch = async (ids: readonly string[]): Promise<boolean> => {
       const queue = ctx.service("queue");
       if (!queue) return false;
+      const tasks = chunkArray(ids, 10).map((chunk) => ({
+        type: "monitors:probe-batch",
+        data: { ids: chunk },
+      }));
+      if (tasks.length === 0) return true;
       try {
-        for (const chunk of chunkArray(ids, 10)) {
-          await queue.enqueue({}, undefined, {
-            type: "monitors:probe-batch",
-            data: { ids: chunk },
-          });
-        }
+        // ResourceActionSpec.handler in @openrin/edge-core only provides { ids, db };
+        // @openrin/server resolves state.env when env is empty.
+        await queue.enqueueBatch({}, undefined, tasks);
         return true;
       } catch (err) {
         if (err instanceof Error && err.message === "queue.notConfigured") {

@@ -4,7 +4,7 @@ The `monitors` plugin (`@openrin/plugin-monitors`) is the core probing engine of
 
 ## Status Classification Rules
 
-Each probe runs with a clamped timeout of `500`–`30000` ms (default `5000ms`), `User-Agent: Rin-Edge-Status/1.0`, `redirect: "follow"`, and immediately cancels the response body stream once headers arrive:
+Each probe runs with a clamped timeout of `500`–`30000` ms (default `5000ms`), `User-Agent: Rin-Edge-Status/1.0`, `redirect: "manual"` (max 3 hops, re-validating each redirect target), and immediately cancels the response body stream once headers arrive:
 
 | Status | Condition |
 | :--- | :--- |
