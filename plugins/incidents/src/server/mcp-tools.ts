@@ -1,5 +1,7 @@
 import type { RinD1Database } from "@openrin/contracts";
+import { isMissingTableError } from "@openrin/core";
 import type { SettingsService } from "@openrin/plugin-kernel/server";
+import { isD1ReadOnlyOrQuotaError } from "../../../monitors/src/server/d1-errors.ts";
 import {
   type IncidentRow,
   openIncident,
@@ -37,12 +39,26 @@ export function registerIncidentMcpTools(opts: {
       inputSchema: { type: "object", properties: {} },
       mutating: false,
       async execute(_args, execCtx) {
-        const res = await execCtx.rawDb
-          .prepare(
-            `SELECT ${PUBLIC_INCIDENT_COLUMNS} FROM status_incidents ORDER BY started_at DESC, id DESC LIMIT 50`,
-          )
-          .all();
-        return { data: { items: res.results ?? [] } };
+        try {
+          const res = await execCtx.rawDb
+            .prepare(
+              `SELECT ${PUBLIC_INCIDENT_COLUMNS} FROM status_incidents ORDER BY started_at DESC, id DESC LIMIT 50`,
+            )
+            .all();
+          return { data: { items: res.results ?? [] } };
+        } catch (err) {
+          if (isMissingTableError(err)) {
+            return { data: { items: [] } };
+          }
+          if (isD1ReadOnlyOrQuotaError(err)) {
+            console.warn(
+              "[mcp:list_incidents] Returning empty list due to D1 read-only/quota:",
+              err,
+            );
+            return { data: { items: [] } };
+          }
+          throw err;
+        }
       },
     }),
   );

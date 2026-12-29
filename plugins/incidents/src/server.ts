@@ -1,7 +1,11 @@
+import { isMissingTableError } from "@openrin/core";
 import { chunkArray } from "@openrin/db";
 import type { ResourceRuntimeService } from "@openrin/edge-core/resources";
 import { defineServerPlugin } from "@openrin/plugin-kernel/server";
-import { runQueueTaskWithD1QuotaAck } from "../../monitors/src/server/d1-errors.ts";
+import {
+  isD1ReadOnlyOrQuotaError,
+  runQueueTaskWithD1QuotaAck,
+} from "../../monitors/src/server/d1-errors.ts";
 import { INCIDENTS_MIGRATIONS } from "./migrations.ts";
 import { parseInboundAlertEmail } from "./server/email-parser.ts";
 import { INCIDENT_NOTIFICATION_EVENTS } from "./server/events.ts";
@@ -83,43 +87,61 @@ export const incidentsServerPlugin = defineServerPlugin({
     ctx.on("monitor:status-changed", async (rawEvent) => {
       const ev = rawEvent as MonitorStatusChangedEvent;
       if (!ev?.slug) return;
-      if (ev.currentStatus === "down") {
-        const active = await dbSvc.raw
-          .prepare(
-            "SELECT id FROM status_incidents WHERE monitor_slug = ? AND status != 'resolved' LIMIT 1",
-          )
-          .bind(ev.slug)
-          .first<{ id: number }>();
-        if (active) return;
-        const summary =
-          ev.error || `Monitor ${ev.name} failed probe (${ev.statusCode ?? "timeout"})`;
-        const opened = await openIncident(dbSvc.raw, {
-          title: `${ev.name} is down`,
-          severity: "critical",
-          source: "monitor",
-          monitorSlug: ev.slug,
-          summary,
-          message: `Automated alert: ${summary}`,
-        });
-        await settingsSvc.bumpCacheEpoch();
-        await emitIncidentOpened(opened);
-      } else if (ev.currentStatus === "operational") {
-        const active = await dbSvc.raw
-          .prepare(
-            "SELECT id FROM status_incidents WHERE monitor_slug = ? AND source = 'monitor' AND status != 'resolved' LIMIT 1",
-          )
-          .bind(ev.slug)
-          .first<{ id: number }>();
-        if (!active) return;
-        const resolved = await resolveIncidentById(
-          dbSvc.raw,
-          active.id,
-          `Monitor ${ev.name} recovered (${ev.latencyMs} ms).`,
-        );
-        if (resolved) {
+      try {
+        if (ev.currentStatus === "down") {
+          const active = await dbSvc.raw
+            .prepare(
+              "SELECT id FROM status_incidents WHERE monitor_slug = ? AND status != 'resolved' LIMIT 1",
+            )
+            .bind(ev.slug)
+            .first<{ id: number }>();
+          if (active) return;
+          const summary =
+            ev.error || `Monitor ${ev.name} failed probe (${ev.statusCode ?? "timeout"})`;
+          const opened = await openIncident(dbSvc.raw, {
+            title: `${ev.name} is down`,
+            severity: "critical",
+            source: "monitor",
+            monitorSlug: ev.slug,
+            summary,
+            message: `Automated alert: ${summary}`,
+          });
           await settingsSvc.bumpCacheEpoch();
-          await emitIncidentResolved(resolved);
+          await emitIncidentOpened(opened);
+        } else if (ev.currentStatus === "operational") {
+          const active = await dbSvc.raw
+            .prepare(
+              "SELECT id FROM status_incidents WHERE monitor_slug = ? AND source = 'monitor' AND status != 'resolved' LIMIT 1",
+            )
+            .bind(ev.slug)
+            .first<{ id: number }>();
+          if (!active) return;
+          const resolved = await resolveIncidentById(
+            dbSvc.raw,
+            active.id,
+            `Monitor ${ev.name} recovered (${ev.latencyMs} ms).`,
+          );
+          if (resolved) {
+            await settingsSvc.bumpCacheEpoch();
+            await emitIncidentResolved(resolved);
+          }
         }
+      } catch (err) {
+        if (isMissingTableError(err)) {
+          console.warn(
+            "[incidents:monitor-status-changed] Skipping incident sync because incident tables are missing:",
+            err,
+          );
+          return;
+        }
+        if (isD1ReadOnlyOrQuotaError(err)) {
+          console.warn(
+            "[incidents:monitor-status-changed] Skipping incident sync due to D1 read-only/quota:",
+            err,
+          );
+          return;
+        }
+        throw err;
       }
     });
 
@@ -127,18 +149,36 @@ export const incidentsServerPlugin = defineServerPlugin({
       const email = emailCtx.require("email");
       emailCtx.onDispose(
         email.register("incidents:inbound-alert", async ({ db, message }) => {
-          const parsed = await parseInboundAlertEmail(message);
-          const opened = await openIncident(db, {
-            title: parsed.subject,
-            severity: parsed.severity,
-            source: "email",
-            monitorSlug: parsed.monitorSlug,
-            summary: parsed.summary,
-            reporterEmail: parsed.from,
-            message: `Created from inbound alert email (${parsed.from}).`,
-          });
-          await settingsSvc.bumpCacheEpoch();
-          await emitIncidentOpened(opened);
+          try {
+            const parsed = await parseInboundAlertEmail(message);
+            const opened = await openIncident(db, {
+              title: parsed.subject,
+              severity: parsed.severity,
+              source: "email",
+              monitorSlug: parsed.monitorSlug,
+              summary: parsed.summary,
+              reporterEmail: parsed.from,
+              message: `Created from inbound alert email (${parsed.from}).`,
+            });
+            await settingsSvc.bumpCacheEpoch();
+            await emitIncidentOpened(opened);
+          } catch (err) {
+            if (isMissingTableError(err)) {
+              console.warn(
+                "[incidents:inbound-alert] Skipping inbound alert because incident tables are missing:",
+                err,
+              );
+              return;
+            }
+            if (isD1ReadOnlyOrQuotaError(err)) {
+              console.warn(
+                "[incidents:inbound-alert] Skipping inbound alert due to D1 read-only/quota:",
+                err,
+              );
+              return;
+            }
+            throw err;
+          }
         }),
       );
     });
@@ -146,13 +186,15 @@ export const incidentsServerPlugin = defineServerPlugin({
     const enqueueResolveBatch = async (ids: readonly string[]): Promise<boolean> => {
       const queue = ctx.service("queue");
       if (!queue) return false;
+      const tasks = chunkArray(ids, 20).map((chunk) => ({
+        type: "incidents:resolve-batch",
+        data: { ids: chunk },
+      }));
+      if (tasks.length === 0) return true;
       try {
-        for (const chunk of chunkArray(ids, 20)) {
-          await queue.enqueue({}, undefined, {
-            type: "incidents:resolve-batch",
-            data: { ids: chunk },
-          });
-        }
+        // ResourceActionSpec.handler in @openrin/edge-core only provides { ids, db };
+        // @openrin/server resolves state.env when env is empty.
+        await queue.enqueueBatch({}, undefined, tasks);
         return true;
       } catch (err) {
         if (err instanceof Error && err.message === "queue.notConfigured") {
